@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="pt">
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <title>{{ config('app.name', 'Gestão Escolar') }}</title>
+
+    {{-- Theme Init --}}
+    <script>
+      (() => {
+        'use strict';
+        const root = document.documentElement;
+        const STORAGE_KEY = 'lte-theme';
+        let stored = null;
+        try { stored = localStorage.getItem(STORAGE_KEY); } catch {}
+        const authored = root.getAttribute('data-bs-theme');
+        let resolved = 'light';
+        if (stored === 'dark' || stored === 'light') resolved = stored;
+        else if (authored === 'dark' || authored === 'light') resolved = authored;
+        else if (globalThis.matchMedia('(prefers-color-scheme: dark)').matches) resolved = 'dark';
+        root.setAttribute('data-bs-theme', resolved);
+        root.style.colorScheme = resolved;
+      })();
+    </script>
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+    <meta name="color-scheme" content="light dark" />
+
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/@fontsource/source-sans-3@5.0.12/index.css"
+          crossorigin="anonymous" media="print" onload="this.media = 'all'" />
+
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/overlayscrollbars@2.11.0/styles/overlayscrollbars.min.css"
+          crossorigin="anonymous" />
+
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css"
+          crossorigin="anonymous" />
+
+    <link rel="stylesheet" href="{{ asset('template/assets/css/adminlte.css') }}" />
+
+    <style>
+        /* ====== SIDEBAR LIMPA E FINA ====== */
+        .sidebar-clean {
+            background: #0f172a !important;
+            border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
+        }
+
+        /* Marca */
+        .sidebar-clean .brand-link {
+            padding: 1rem 1.1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+            display: flex;
+            align-items: center;
+            gap: .6rem;
+        }
+        .sidebar-clean .brand-image {
+            height: 28px;
+            width: 28px;
+            margin: 0;
+            float: none;
+        }
+        .sidebar-clean .brand-text {
+            color: #f1f5f9;
+            font-weight: 600;
+            font-size: .95rem;
+            letter-spacing: .2px;
+        }
+
+        /* Títulos das secções */
+        .sidebar-clean .nav-header {
+            color: #64748b !important;
+            font-size: .68rem;
+            font-weight: 600;
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+            padding: 1.1rem 1.2rem .4rem !important;
+        }
+
+        /* Links */
+        .sidebar-clean .sidebar-link {
+            display: flex;
+            align-items: center;
+            position: relative;
+            margin: 2px 10px;
+            padding: 9px 12px !important;
+            border-radius: 8px;
+            color: #cbd5e1 !important;
+            transition: background .15s ease, color .15s ease;
+        }
+        .sidebar-clean .sidebar-link p {
+            margin: 0;
+            font-size: .9rem;
+            display: flex;
+            align-items: center;
+            flex: 1;
+        }
+        .sidebar-clean .sidebar-link .nav-icon {
+            font-size: 1.05rem;
+            width: 22px;
+            margin-right: 10px;
+            text-align: center;
+            color: var(--cor, #94a3b8);
+        }
+
+        /* Hover */
+        .sidebar-clean .sidebar-link:hover {
+            background: rgba(255, 255, 255, 0.06) !important;
+            color: #fff !important;
+        }
+
+        /* Ativo: fundo suave + barra fina à esquerda */
+        .sidebar-clean .sidebar-link.active {
+            background: rgba(56, 189, 248, 0.12) !important;
+            color: #fff !important;
+            font-weight: 600;
+            box-shadow: none;
+        }
+        .sidebar-clean .sidebar-link.active::before {
+            content: '';
+            position: absolute;
+            left: -10px;
+            top: 8px;
+            bottom: 8px;
+            width: 3px;
+            border-radius: 0 3px 3px 0;
+            background: #38bdf8;
+        }
+
+        /* Desativados (em breve) */
+        .sidebar-clean .disabled-link {
+            opacity: .45;
+            pointer-events: none;
+            cursor: default;
+        }
+        .sidebar-clean .badge-breve {
+            margin-left: auto;
+            font-size: .6rem;
+            font-weight: 500;
+            padding: 2px 7px;
+            border-radius: 20px;
+            color: #94a3b8;
+            border: 1px solid rgba(148, 163, 184, 0.35);
+            background: transparent;
+        }
+
+        /* Scrollbar discreta */
+        .sidebar-clean .sidebar-wrapper::-webkit-scrollbar { width: 4px; }
+        .sidebar-clean .sidebar-wrapper::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="layout-fixed sidebar-expand-lg bg-body-tertiary">
+    <div class="app-wrapper">
+
+        {{-- HEADER --}}
+        <nav class="app-header navbar navbar-expand bg-body">
+            <div class="container-fluid">
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <a class="nav-link" data-lte-toggle="sidebar" href="#" role="button" aria-label="Abrir/fechar menu">
+                            <i class="bi bi-list"></i>
+                        </a>
+                    </li>
+                </ul>
+
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item dropdown user-menu">
+                        <a href="#" class="nav-link dropdown-toggle" data-bs-toggle="dropdown">
+                            <i class="bi bi-person-circle me-1"></i>
+                            <span class="d-none d-md-inline">{{ Auth::user()->name }}</span>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-lg dropdown-menu-end">
+                            <li class="user-header text-bg-primary">
+                                <i class="bi bi-person-circle" style="font-size: 4rem;"></i>
+                                <p>
+                                    {{ Auth::user()->name }}
+                                    <small>{{ ucfirst(Auth::user()->perfil ?? 'utilizador') }}</small>
+                                </p>
+                            </li>
+                            <li class="user-footer">
+                                <a href="{{ route('profile.edit') }}" class="btn btn-outline-secondary">
+                                    Perfil
+                                </a>
+                                <form method="POST" action="{{ route('logout') }}" class="float-end">
+                                    @csrf
+                                    <button type="submit" class="btn btn-outline-danger">
+                                        Sair
+                                    </button>
+                                </form>
+                            </li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </nav>
+        {{-- /HEADER --}}
+
+        {{-- SIDEBAR --}}
+        <aside class="app-sidebar sidebar-clean" data-bs-theme="dark">
+            <div class="sidebar-brand">
+                <a href="{{ route('dashboard') }}" class="brand-link">
+                    <img src="{{ asset('template/assets/images/tuni.png') }}"
+                         alt="TANDASOFT" class="brand-image" style="max-height: 35px; width: auto;" />
+                    <span class="brand-text">Gestão Escolar</span>
+                </a>
+            </div>
+
+            <div class="sidebar-wrapper">
+                <nav class="mt-2" aria-label="Menu principal">
+                    <ul class="nav sidebar-menu flex-column"
+                        data-lte-toggle="treeview"
+                        data-accordion="false"
+                        id="navigation">
+
+                        {{-- ============================================================ --}}
+                        {{-- PRINCIPAL (uso diário)                                       --}}
+                        {{-- ============================================================ --}}
+                        <li class="nav-header">Principal</li>
+
+                        <li class="nav-item">
+                            <a href="{{ route('dashboard') }}"
+                               class="nav-link sidebar-link {{ request()->routeIs('dashboard') ? 'active' : '' }}"
+                               style="--cor:#38bdf8">
+                                <i class="nav-icon bi bi-speedometer2"></i>
+                                <p>Dashboard</p>
+                            </a>
+                        </li>
+
+                        @if(in_array(Auth::user()->perfil, ['admin', 'direcao', 'secretaria']))
+                            <li class="nav-item">
+                                <a href="{{ route('alunos.index') }}"
+                                   class="nav-link sidebar-link {{ request()->routeIs('alunos.*') ? 'active' : '' }}"
+                                   style="--cor:#60a5fa">
+                                    <i class="nav-icon bi bi-people"></i>
+                                    <p>Alunos</p>
+                                </a>
+                            </li>
+                        @endif
+
+                        <li class="nav-item">
+                            <a href="{{ route('turmas.index') }}"
+                               class="nav-link sidebar-link {{ request()->routeIs('turmas.*') ? 'active' : '' }}"
+                               style="--cor:#4ade80">
+                                <i class="nav-icon bi bi-building"></i>
+                                <p>Turmas</p>
+                            </a>
+                        </li>
+
+                        {{-- ============================================================ --}}
+                        {{-- CONFIGURAÇÃO (uso raro - admin e direção)                    --}}
+                        {{-- ============================================================ --}}
+                        @if(in_array(Auth::user()->perfil, ['admin', 'direcao']))
+                            <li class="nav-header">Configuração</li>
+
+                            <li class="nav-item">
+                                <a href="{{ route('ano_lectivos.index') }}"
+                                   class="nav-link sidebar-link {{ request()->routeIs('ano_lectivos.*') ? 'active' : '' }}"
+                                   style="--cor:#22d3ee">
+                                    <i class="nav-icon bi bi-calendar-range-fill"></i>
+                                    <p>Anos Lectivos</p>
+                                </a>
+                            </li>
+
+                            <li class="nav-item">
+                                <a href="{{ route('niveis.index') }}"
+                                   class="nav-link sidebar-link {{ request()->routeIs('niveis.*') ? 'active' : '' }}"
+                                   style="--cor:#fb923c">
+                                    <i class="nav-icon bi bi-layers-fill"></i>
+                                    <p>Níveis de Ensino</p>
+                                </a>
+                            </li>
+
+                            <li class="nav-item">
+                                <a href="{{ route('classes.index') }}"
+                                   class="nav-link sidebar-link {{ request()->routeIs('classes.*') ? 'active' : '' }}"
+                                   style="--cor:#facc15">
+                                    <i class="nav-icon bi bi-mortarboard"></i>
+                                    <p>Classes</p>
+                                </a>
+                            </li>
+
+                            <li class="nav-item">
+                                <a href="{{ route('cursos.index') }}"
+                                   class="nav-link sidebar-link {{ request()->routeIs('cursos.*') ? 'active' : '' }}"
+                                   style="--cor:#a78bfa">
+                                    <i class="nav-icon bi bi-mortarboard-fill"></i>
+                                    <p>Cursos</p>
+                                </a>
+                            </li>
+
+                            <li class="nav-item">
+                                <a href="{{ route('disciplinas.index') }}"
+                                   class="nav-link sidebar-link {{ request()->routeIs('disciplinas.*') ? 'active' : '' }}"
+                                   style="--cor:#f472b6">
+                                    <i class="nav-icon bi bi-book-fill"></i>
+                                    <p>Disciplinas</p>
+                                </a>
+                            </li>
+                        @endif
+
+                        {{-- ============================================================ --}}
+                        {{-- AVALIAÇÃO                                                    --}}
+                        {{-- ============================================================ --}}
+                        <li class="nav-header">Avaliação</li>
+
+                        <li class="nav-item">
+                            <a href="#" class="nav-link sidebar-link disabled-link"
+                               style="--cor:#fbbf24" aria-disabled="true" tabindex="-1">
+                                <i class="nav-icon bi bi-clipboard-check"></i>
+                                <p>Notas <span class="badge-breve">breve</span></p>
+                            </a>
+                        </li>
+
+                        <li class="nav-item">
+                            <a href="#" class="nav-link sidebar-link disabled-link"
+                               style="--cor:#a78bfa" aria-disabled="true" tabindex="-1">
+                                <i class="nav-icon bi bi-calendar-check"></i>
+                                <p>Presenças <span class="badge-breve">breve</span></p>
+                            </a>
+                        </li>
+
+                        {{-- ============================================================ --}}
+                        {{-- ADMINISTRAÇÃO                                                --}}
+                        {{-- ============================================================ --}}
+                        @if(in_array(Auth::user()->perfil, ['admin', 'secretaria']))
+                            <li class="nav-header">Administração</li>
+
+                            @if(Auth::user()->perfil === 'admin')
+                                <li class="nav-item">
+                                    <a href="{{ route('users.index') }}"
+                                       class="nav-link sidebar-link {{ request()->routeIs('users.*') ? 'active' : '' }}"
+                                       style="--cor:#fbbf24">
+                                        <i class="nav-icon bi bi-person-badge-fill"></i>
+                                        <p>Utilizadores</p>
+                                    </a>
+                                </li>
+                            @endif
+
+                            <li class="nav-item">
+                                <a href="#" class="nav-link sidebar-link disabled-link"
+                                   style="--cor:#f87171" aria-disabled="true" tabindex="-1">
+                                    <i class="nav-icon bi bi-cash-coin"></i>
+                                    <p>Financeiro <span class="badge-breve">breve</span></p>
+                                </a>
+                            </li>
+                        @endif
+
+                    </ul>
+                </nav>
+            </div>
+        </aside>
+        {{-- /SIDEBAR --}}
+
+        {{-- APP MAIN --}}
+        <main class="app-main">
+            <div class="app-content-header">
+                <div class="container-fluid">
+                    <div class="row">
+                        <div class="col-sm-6">
+                            <h1 class="mb-0 fs-3">
+                                @yield('page_title', 'Dashboard')
+                            </h1>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="app-content">
+                <div class="container-fluid">
+                    {{ $slot }}
+                </div>
+            </div>
+        </main>
+        {{-- /APP MAIN --}}
+
+        {{-- FOOTER --}}
+        <footer class="app-footer">
+            <div class="float-end d-none d-sm-inline">Sistema de Gestão Escolar</div>
+            <strong>
+                Copyright &copy; {{ date('Y') }} - Gestão Escolar.
+            </strong>
+            Todos os direitos reservados.
+        </footer>
+        {{-- /FOOTER --}}
+
+    </div>
+
+    {{-- SCRIPTS --}}
+    <script src="https://cdn.jsdelivr.net/npm/overlayscrollbars@2.11.0/browser/overlayscrollbars.browser.es6.min.js"
+            crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js"
+            crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.min.js"
+            crossorigin="anonymous"></script>
+    <script src="{{ asset('template/assets/js/adminlte.js') }}"></script>
+
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        const sidebarWrapper = document.querySelector('.sidebar-wrapper');
+        const isMobile = window.innerWidth <= 992;
+        if (sidebarWrapper && window.OverlayScrollbarsGlobal?.OverlayScrollbars !== undefined && !isMobile) {
+          window.OverlayScrollbarsGlobal.OverlayScrollbars(sidebarWrapper, {
+            scrollbars: { theme: 'os-theme-light', autoHide: 'leave', clickScroll: true },
+          });
+        }
+      });
+    </script>
+</body>
+</html>
