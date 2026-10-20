@@ -25,18 +25,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
     <meta name="color-scheme" content="light dark" />
 
-    <link rel="stylesheet"
-          href="https://cdn.jsdelivr.net/npm/@fontsource/source-sans-3@5.0.12/index.css"
-          crossorigin="anonymous" media="print" onload="this.media = 'all'" />
-
-    <link rel="stylesheet"
-          href="https://cdn.jsdelivr.net/npm/overlayscrollbars@2.11.0/styles/overlayscrollbars.min.css"
-          crossorigin="anonymous" />
-
-    <link rel="stylesheet"
-          href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css"
-          crossorigin="anonymous" />
-
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/source-sans-3@5.0.12/index.css" crossorigin="anonymous" media="print" onload="this.media = 'all'" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/overlayscrollbars@2.11.0/styles/overlayscrollbars.min.css" crossorigin="anonymous" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.13.1/font/bootstrap-icons.min.css" crossorigin="anonymous" />
     <link rel="stylesheet" href="{{ asset('template/assets/css/adminlte.css') }}" />
 
     <style>
@@ -215,11 +206,7 @@
                         data-accordion="false"
                         id="navigation">
 
-                        {{-- ============================================================ --}}
-                        {{-- PRINCIPAL (uso diário)                                       --}}
-                        {{-- ============================================================ --}}
-                        <li class="nav-header">Principal</li>
-
+                        <li class="nav-header">Início</li>
                         <li class="nav-item">
                             <a href="{{ route('dashboard') }}"
                                class="nav-link sidebar-link {{ request()->routeIs('dashboard') ? 'active' : '' }}"
@@ -229,32 +216,8 @@
                             </a>
                         </li>
 
-                        @if(in_array(Auth::user()->perfil, ['admin', 'direcao', 'secretaria']))
-                            <li class="nav-item">
-                                <a href="{{ route('alunos.index') }}"
-                                   class="nav-link sidebar-link {{ request()->routeIs('alunos.*') ? 'active' : '' }}"
-                                   style="--cor:#60a5fa">
-                                    <i class="nav-icon bi bi-people"></i>
-                                    <p>Alunos</p>
-                                </a>
-                            </li>
-                        @endif
-
-                        <li class="nav-item">
-                            <a href="{{ route('turmas.index') }}"
-                               class="nav-link sidebar-link {{ request()->routeIs('turmas.*') ? 'active' : '' }}"
-                               style="--cor:#4ade80">
-                                <i class="nav-icon bi bi-building"></i>
-                                <p>Turmas</p>
-                            </a>
-                        </li>
-
-                        {{-- ============================================================ --}}
-                        {{-- CONFIGURAÇÃO (uso raro - admin e direção)                    --}}
-                        {{-- ============================================================ --}}
                         @if(in_array(Auth::user()->perfil, ['admin', 'direcao']))
-                            <li class="nav-header">Configuração</li>
-
+                            <li class="nav-header">1. Preparar ano letivo</li>
                             <li class="nav-item">
                                 <a href="{{ route('ano_lectivos.index') }}"
                                    class="nav-link sidebar-link {{ request()->routeIs('ano_lectivos.*') ? 'active' : '' }}"
@@ -263,7 +226,6 @@
                                     <p>Anos Lectivos</p>
                                 </a>
                             </li>
-
                             <li class="nav-item">
                                 <a href="{{ route('niveis.index') }}"
                                    class="nav-link sidebar-link {{ request()->routeIs('niveis.*') ? 'active' : '' }}"
@@ -272,7 +234,6 @@
                                     <p>Níveis de Ensino</p>
                                 </a>
                             </li>
-
                             <li class="nav-item">
                                 <a href="{{ route('classes.index') }}"
                                    class="nav-link sidebar-link {{ request()->routeIs('classes.*') ? 'active' : '' }}"
@@ -281,7 +242,6 @@
                                     <p>Classes</p>
                                 </a>
                             </li>
-
                             <li class="nav-item">
                                 <a href="{{ route('cursos.index') }}"
                                    class="nav-link sidebar-link {{ request()->routeIs('cursos.*') ? 'active' : '' }}"
@@ -290,7 +250,6 @@
                                     <p>Cursos</p>
                                 </a>
                             </li>
-
                             <li class="nav-item">
                                 <a href="{{ route('disciplinas.index') }}"
                                    class="nav-link sidebar-link {{ request()->routeIs('disciplinas.*') ? 'active' : '' }}"
@@ -299,34 +258,24 @@
                                     <p>Disciplinas</p>
                                 </a>
                             </li>
-                        @endif
+                            <li class="nav-item">
+                                <a href="{{ route('salas.index') }}"
+                                   class="nav-link sidebar-link {{ request()->routeIs('salas.*') ? 'active' : '' }}"
+                                   style="--cor:#fb923c">
+                                    <i class="nav-icon bi bi-door-open"></i>
+                                    <p>Salas</p>
+                                </a>
+                            </li>
 
-                        {{-- ============================================================ --}}
-                        {{-- AVALIAÇÃO                                                    --}}
-                        {{-- ============================================================ --}}
-                        <li class="nav-header">Avaliação</li>
-
-                        <li class="nav-item">
-                            <a href="#" class="nav-link sidebar-link disabled-link"
-                               style="--cor:#fbbf24" aria-disabled="true" tabindex="-1">
-                                <i class="nav-icon bi bi-clipboard-check"></i>
-                                <p>Notas <span class="badge-breve">breve</span></p>
-                            </a>
-                        </li>
-
-                        <li class="nav-item">
-                            <a href="#" class="nav-link sidebar-link disabled-link"
-                               style="--cor:#a78bfa" aria-disabled="true" tabindex="-1">
-                                <i class="nav-icon bi bi-calendar-check"></i>
-                                <p>Presenças <span class="badge-breve">breve</span></p>
-                            </a>
-                        </li>
-
-                        {{-- ============================================================ --}}
-                        {{-- ADMINISTRAÇÃO                                                --}}
-                        {{-- ============================================================ --}}
-                        @if(in_array(Auth::user()->perfil, ['admin', 'secretaria']))
-                            <li class="nav-header">Administração</li>
+                            {{-- ✅ NOVO: Link das Taxas --}}
+                            <li class="nav-item">
+                                <a href="{{ route('valores.index') }}"
+                                   class="nav-link sidebar-link {{ request()->routeIs('valores.*') ? 'active' : '' }}"
+                                   style="--cor:#ffc107">
+                                    <i class="nav-icon bi bi-cash-stack"></i>
+                                    <p>Valores das Taxas</p>
+                                </a>
+                            </li>
 
                             @if(Auth::user()->perfil === 'admin')
                                 <li class="nav-item">
@@ -338,12 +287,102 @@
                                     </a>
                                 </li>
                             @endif
+                        @endif
 
+                        <li class="nav-header">2. Organizar turmas</li>
+                        <li class="nav-item">
+                            <a href="{{ route('turmas.index') }}"
+                               class="nav-link sidebar-link {{ request()->routeIs('turmas.*') ? 'active' : '' }}"
+                               style="--cor:#4ade80">
+                                <i class="nav-icon bi bi-building"></i>
+                                <p>Turmas</p>
+                            </a>
+                        </li>
+
+                        @if(in_array(Auth::user()->perfil, ['admin', 'direcao', 'secretaria']))
+                            <li class="nav-header">3. Cadastrar e matricular</li>
                             <li class="nav-item">
-                                <a href="#" class="nav-link sidebar-link disabled-link"
-                                   style="--cor:#f87171" aria-disabled="true" tabindex="-1">
+                                <a href="{{ route('alunos.index') }}"
+                                   class="nav-link sidebar-link {{ request()->routeIs('alunos.*') ? 'active' : '' }}"
+                                   style="--cor:#60a5fa">
+                                    <i class="nav-icon bi bi-people"></i>
+                                    <p>Alunos</p>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a href="{{ route('matriculas.create') }}"
+                                   class="nav-link sidebar-link {{ request()->routeIs('matriculas.create', 'matriculas.store') ? 'active' : '' }}"
+                                   style="--cor:#34d399">
+                                    <i class="nav-icon bi bi-person-plus"></i>
+                                    <p>Matrículas</p>
+                                </a>
+                            </li>
+
+                            {{-- ✅ NOVO: Link da Renovação em Lote --}}
+                            <li class="nav-item">
+                                <a href="{{ route('matriculas.renovacao-lote') }}"
+                                   class="nav-link sidebar-link {{ request()->routeIs('matriculas.renovacao-lote*') ? 'active' : '' }}"
+                                   style="--cor:#f59e0b">
+                                    <i class="nav-icon bi bi-arrow-repeat"></i>
+                                    <p>Renovação em Lote</p>
+                                </a>
+                            </li>
+                        @endif
+
+                        @if(in_array(Auth::user()->perfil, ['admin', 'direcao', 'secretaria']))
+                            <li class="nav-header">4. Acompanhar a escola</li>
+                            <li class="nav-item">
+                                <a href="{{ route('financeiro.index') }}"
+                                   class="nav-link sidebar-link {{ request()->routeIs('financeiro.*') ? 'active' : '' }}"
+                                   style="--cor:#f87171">
                                     <i class="nav-icon bi bi-cash-coin"></i>
-                                    <p>Financeiro <span class="badge-breve">breve</span></p>
+                                    <p>Financeiro</p>
+                                </a>
+                            </li>
+                        @endif
+
+                        @if(in_array(Auth::user()->perfil, ['admin', 'direcao', 'professor', 'secretaria']))
+                            <li class="nav-header">5. Avaliar e encerrar o ano</li>
+                        @endif
+                        @if(in_array(Auth::user()->perfil, ['admin', 'direcao', 'professor']))
+                            <li class="nav-item">
+                                <a href="{{ route('notas.index') }}"
+                                   class="nav-link sidebar-link {{ request()->routeIs('notas.*') ? 'active' : '' }}"
+                                   style="--cor:#fbbf24">
+                                    <i class="nav-icon bi bi-clipboard-check"></i>
+                                    <p>Mini-Pauta</p>
+                                </a>
+                            </li>
+                        @endif
+                        @if(in_array(Auth::user()->perfil, ['admin', 'direcao', 'secretaria']))
+                            <li class="nav-item">
+                                <a href="{{ route('pautas.index') }}"
+                                   class="nav-link sidebar-link {{ request()->routeIs('pautas.index', 'pautas.pdf') ? 'active' : '' }}"
+                                   style="--cor:#f87171">
+                                    <i class="nav-icon bi bi-file-earmark-text"></i>
+                                    <p>Pauta Final</p>
+                                </a>
+                            </li>
+                        @endif
+                        @if(in_array(Auth::user()->perfil, ['admin', 'direcao']))
+                            <li class="nav-item">
+                                <a href="{{ route('pautas.resultado-anual') }}"
+                                   class="nav-link sidebar-link {{ request()->routeIs('pautas.resultado-anual*') ? 'active' : '' }}"
+                                   style="--cor:#38bdf8">
+                                    <i class="nav-icon bi bi-check2-square"></i>
+                                    <p>Resultado Anual</p>
+                                </a>
+                            </li>
+                        @endif
+
+                        @if(in_array(Auth::user()->perfil, ['admin', 'direcao']))
+                            <li class="nav-header">6. Controlo</li>
+                            <li class="nav-item">
+                                <a href="{{ route('auditoria.index') }}"
+                                   class="nav-link sidebar-link {{ request()->routeIs('auditoria.*') ? 'active' : '' }}"
+                                   style="--cor:#a3e635">
+                                    <i class="nav-icon bi bi-clock-history"></i>
+                                    <p>Auditoria</p>
                                 </a>
                             </li>
                         @endif
@@ -389,12 +428,9 @@
     </div>
 
     {{-- SCRIPTS --}}
-    <script src="https://cdn.jsdelivr.net/npm/overlayscrollbars@2.11.0/browser/overlayscrollbars.browser.es6.min.js"
-            crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js"
-            crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.min.js"
-            crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/overlayscrollbars@2.11.0/browser/overlayscrollbars.browser.es6.min.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.min.js" crossorigin="anonymous"></script>
     <script src="{{ asset('template/assets/js/adminlte.js') }}"></script>
 
     <script>

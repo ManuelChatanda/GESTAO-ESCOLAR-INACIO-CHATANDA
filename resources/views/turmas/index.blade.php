@@ -46,6 +46,7 @@
                             <th>Turma</th>
                             <th>Classe</th>
                             <th>Curso</th>
+                            <th>Sala</th>
                             <th>Ano Lectivo</th>
                             <th>Capacidade</th>
                             <th>Alunos</th>
@@ -66,6 +67,7 @@
                                         <span class="text-muted small">—</span>
                                     @endif
                                 </td>
+                                <td>{{ $turma->sala?->codigo ?? '—' }}</td>
                                 <td>{{ $turma->anoLectivo->designacao ?? '—' }}</td>
                                 <td>{{ $turma->capacidade_maxima }} alunos</td>
                                 <td>
@@ -132,7 +134,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="text-center text-muted py-4">
+                                <td colspan="8" class="text-center text-muted py-4">
                                     Nenhuma turma criada ainda.
                                 </td>
                             </tr>

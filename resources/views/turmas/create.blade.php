@@ -91,8 +91,24 @@
                     </div>
 
                     <div class="col-md-6">
+                        <label class="form-label">Sala <small class="text-muted">(opcional)</small></label>
+                        <select name="sala_id" id="sala_id" class="form-select">
+                            <option value="">Sem sala atribuída</option>
+                            @foreach ($salas as $sala)
+                                <option value="{{ $sala->id }}" data-capacidade="{{ $sala->capacidade }}"
+                                    @selected(old('sala_id') == $sala->id)>
+                                    {{ $sala->codigo }}{{ $sala->bloco ? ' — '.$sala->bloco : '' }} ({{ $sala->capacidade }} lugares)
+                                </option>
+                            @endforeach
+                        </select>
+                        <small id="sala-capacidade-feedback" class="form-text">
+                            Sala opcional. Se selecionada, a turma deve caber na capacidade informada.
+                        </small>
+                    </div>
+
+                    <div class="col-md-6">
                         <label class="form-label">Capacidade Máxima <span class="text-danger">*</span></label>
-                        <input type="number" name="capacidade_maxima"
+                        <input type="number" id="capacidade_maxima" name="capacidade_maxima"
                                value="{{ old('capacidade_maxima', 40) }}"
                                class="form-control" min="1" max="100" required>
                         <small class="text-muted">Número máximo de alunos</small>
@@ -124,6 +140,9 @@
             const classeSelect = document.getElementById('classe_id');
             const divCurso = document.getElementById('div-curso');
             const cursoSelect = document.getElementById('curso_id');
+            const salaSelect = document.getElementById('sala_id');
+            const capacidadeInput = document.getElementById('capacidade_maxima');
+            const salaFeedback = document.getElementById('sala-capacidade-feedback');
 
             function verificarNivel() {
                 const opt = classeSelect.options[classeSelect.selectedIndex];
@@ -140,6 +159,25 @@
 
             classeSelect.addEventListener('change', verificarNivel);
             verificarNivel(); // Executar ao carregar
+
+            function verificarCapacidadeDaSala() {
+                const sala = salaSelect.options[salaSelect.selectedIndex];
+                const capacidadeSala = Number(sala?.dataset.capacidade || 0);
+                const capacidadeTurma = Number(capacidadeInput.value || 0);
+                const excede = capacidadeSala > 0 && capacidadeTurma > capacidadeSala;
+
+                salaFeedback.textContent = excede
+                    ? `A sala selecionada suporta ${capacidadeSala} alunos; reduza a capacidade da turma.`
+                    : (capacidadeSala > 0
+                        ? 'A capacidade da turma deve ser igual ou inferior à capacidade da sala.'
+                        : 'Sala opcional. Se selecionada, a turma deve caber na capacidade informada.');
+                salaFeedback.classList.toggle('text-danger', excede);
+                salaFeedback.classList.toggle('text-muted', !excede);
+            }
+
+            salaSelect.addEventListener('change', verificarCapacidadeDaSala);
+            capacidadeInput.addEventListener('input', verificarCapacidadeDaSala);
+            verificarCapacidadeDaSala();
         });
     </script>
 </x-app-layout>

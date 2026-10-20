@@ -90,6 +90,23 @@
                 </a>
             </div>
         @endif
+
+        {{-- 💰 Valores das Taxas --}}
+        @if ($isDirecao)
+            <div class="col-6 col-lg-3">
+                <a href="{{ route('valores.index') }}" class="text-decoration-none">
+                    <div class="fino-card" style="--cor:#ffc107">
+                        <i class="bi bi-cash-stack"></i>
+                        <div class="fino-num">💰</div>
+                        <div class="fino-label">Valores das Taxas</div>
+                        <div class="small text-muted mt-1">
+                            Configurar por classe
+                        </div>
+                    </div>
+                </a>
+            </div>
+        @endif
+
         @if ($isDirecao)
             <div class="col-6 col-lg-3">
                 <a href="{{ route('users.index') }}" class="text-decoration-none">
@@ -103,11 +120,24 @@
         @endif
         @if ($isDirecao || $isSecretaria)
             <div class="col-6 col-lg-3">
-                <div class="fino-card" style="--cor:#dc3545">
-                    <i class="bi bi-cash-coin"></i>
-                    <div class="fino-num">{{ $totalMensalidades }}</div>
-                    <div class="fino-label">Mensalidades pendentes</div>
-                </div>
+                <a href="{{ route('financeiro.index') }}" class="text-decoration-none">
+                    <div class="fino-card" style="--cor:#dc3545">
+                        <i class="bi bi-cash-coin"></i>
+                        <div class="fino-num">{{ $totalMensalidades }}</div>
+                        <div class="fino-label">Mensalidades pendentes</div>
+                        <div class="small fw-semibold text-danger mt-1">
+                            {{ number_format($totalMensalidadesValorPendenteCentimos / 100, 2, ',', '.') }} Kz em dívida
+                        </div>
+                        <div class="small text-muted">{{ $totalMensalidadesAtrasadas }} vencida(s)</div>
+                        @foreach ($mensalidadesVencidasAlerta as $mensalidade)
+                            <div class="small text-danger mt-1">
+                                <i class="bi bi-exclamation-triangle-fill"></i>
+                                {{ $mensalidade->matricula->aluno->nome_completo ?? 'Aluno' }}:
+                                {{ number_format($mensalidade->saldo_pendente_centimos / 100, 2, ',', '.') }} Kz vencidos
+                            </div>
+                        @endforeach
+                    </div>
+                </a>
             </div>
         @endif
     </div>

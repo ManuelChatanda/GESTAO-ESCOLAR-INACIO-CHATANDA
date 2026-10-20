@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Classe;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -14,7 +15,10 @@ class StoreClasseRequest extends FormRequest
 
     public function rules(): array
     {
-        $classeId = $this->route('classe')?->id;
+        $classeDaRota = $this->route('class') ?? $this->route('classe');
+        $classeId = $classeDaRota instanceof Classe
+            ? $classeDaRota->getKey()
+            : $classeDaRota;
 
         return [
             'nome' => [

@@ -4,15 +4,22 @@
             <h2 class="fs-4 mb-0">Turma: {{ $turma->nome }}</h2>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <a href="{{ route('matriculas.create') }}?turma_id={{ $turma->id }}" class="btn btn-primary">
-                <i class="bi bi-person-plus-fill"></i> Matricular Aluno
+            <a href="{{ route('turmas.alunos.lista', $turma) }}" class="btn btn-outline-dark">
+                <i class="bi bi-printer"></i> Lista de Alunos
             </a>
-            <a href="{{ route('turmas.disciplinas', $turma) }}" class="btn btn-info">
-                <i class="bi bi-book-fill"></i> Gerir Disciplinas
-            </a>
-            <a href="{{ route('turmas.edit', $turma) }}" class="btn btn-warning">
-                <i class="bi bi-pencil"></i> Editar
-            </a>
+            @if (in_array(Auth::user()->perfil, ['admin', 'direcao', 'secretaria']))
+                <a href="{{ route('matriculas.create') }}?turma_id={{ $turma->id }}" class="btn btn-primary">
+                    <i class="bi bi-person-plus-fill"></i> Matricular Aluno
+                </a>
+            @endif
+            @if (in_array(Auth::user()->perfil, ['admin', 'direcao']))
+                <a href="{{ route('turmas.disciplinas', $turma) }}" class="btn btn-info">
+                    <i class="bi bi-book-fill"></i> Gerir Disciplinas
+                </a>
+                <a href="{{ route('turmas.edit', $turma) }}" class="btn btn-warning">
+                    <i class="bi bi-pencil"></i> Editar
+                </a>
+            @endif
             <a href="{{ route('turmas.index') }}" class="btn btn-secondary">
                 <i class="bi bi-arrow-left"></i> Voltar
             </a>
@@ -51,6 +58,17 @@
                     <p class="fw-bold mb-0">{{ $turma->anoLectivo->designacao ?? '—' }}</p>
                 </div>
                 <div class="col-md-3">
+                    <p class="text-muted small mb-0">Sala</p>
+                    <p class="fw-bold mb-0">
+                        @if ($turma->sala)
+                            {{ $turma->sala->codigo }}{{ $turma->sala->bloco ? ' · '.$turma->sala->bloco : '' }}
+                            <span class="small text-muted">({{ $turma->sala->capacidade }} lugares)</span>
+                        @else
+                            —
+                        @endif
+                    </p>
+                </div>
+                <div class="col-md-3">
                     <p class="text-muted small mb-0">Capacidade Máxima</p>
                     <p class="fw-bold mb-0">{{ $turma->capacidade_maxima }} alunos</p>
                 </div>
@@ -72,9 +90,11 @@
             <h5 class="mb-0">
                 <i class="bi bi-people-fill"></i> Alunos Matriculados
             </h5>
-            <a href="{{ route('matriculas.create') }}?turma_id={{ $turma->id }}" class="btn btn-sm btn-primary">
-                <i class="bi bi-plus-lg"></i> Matricular
-            </a>
+            @if (in_array(Auth::user()->perfil, ['admin', 'direcao', 'secretaria']))
+                <a href="{{ route('matriculas.create') }}?turma_id={{ $turma->id }}" class="btn btn-sm btn-primary">
+                    <i class="bi bi-plus-lg"></i> Matricular
+                </a>
+            @endif
         </div>
         <div class="card-body">
 

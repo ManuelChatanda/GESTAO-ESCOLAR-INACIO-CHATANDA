@@ -4,16 +4,19 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreAlunoRequest;
 use App\Models\Aluno;
+use App\Models\Turma;
+use App\Models\AnoLectivo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class AlunoController extends Controller
 {
-    // Listagem + pesquisa (RF07)
+    // Listagem + pesquisa (RF07) + Filtros + Renovação em Lote
     public function index(Request $request)
     {
         $query = Aluno::query();
 
+        // Pesquisa
         if ($request->filled('pesquisa')) {
             $termo = $request->pesquisa;
             $query->where(function ($q) use ($termo) {
@@ -23,9 +26,34 @@ class AlunoController extends Controller
             });
         }
 
-    $alunos = $query->orderBy('id', 'desc')->paginate(15);
+        // Filtro por tipo_aluno
+        if ($request->filled('tipo_aluno')) {
+            $query->where('tipo_aluno', $request->tipo_aluno);
+        }
 
-        return view('alunos.index', compact('alunos'));
+        // Filtro por turma
+        if ($request->filled('turma_id')) {
+            $query->whereHas('matriculas', function ($q) use ($request) {
+                $q->where('turma_id', $request->turma_id)
+                  ->where('estado', 'ativa');
+            });
+        }
+
+        // Filtro por ano letivo
+        if ($request->filled('ano_lectivo_id')) {
+            $query->whereHas('matriculas', function ($q) use ($request) {
+                $q->where('ano_lectivo_id', $request->ano_lectivo_id)
+                  ->where('estado', 'ativa');
+            });
+        }
+
+        $alunos = $query->orderByDesc('id')->paginate(20)->withQueryString();
+
+        // Enviar as variáveis para os filtros
+        $turmas = Turma::with(['classe', 'anoLectivo'])->orderBy('nome')->get();
+        $anosLectivos = AnoLectivo::orderByDesc('designacao')->get();
+
+        return view('alunos.index', compact('alunos', 'turmas', 'anosLectivos'));
     }
 
     // Formulário de criação
@@ -34,30 +62,30 @@ class AlunoController extends Controller
         return view('alunos.create');
     }
 
-    // Gravar novo aluno (RF01, RF06)
-   // Gravar novo aluno (RF01, RF06)
-public function store(StoreAlunoRequest $request)
-{
-    $dados = $request->validated();
+    // Gravar os dados pessoais antes de iniciar a matrícula anual.
+    public function store(StoreAlunoRequest $request)
+    {
+        $dados = $request->validated();
+        $dados['numero_matricula'] = $this->gerarNumeroMatricula();
+        $dados['estado'] = 'ativo';
+        $dados['created_by'] = Auth::id();
 
-    // Gerar número de matrícula único (RF06)
-    $dados['numero_matricula'] = $this->gerarNumeroMatricula();
-    $dados['estado'] = 'ativo';
-    $dados['created_by'] = Auth::id();
+        $aluno = Aluno::create($dados);
 
-    $aluno = Aluno::create($dados);
-
-    // ⭐ MUDANÇA: volta para o create, não para o index
-    return redirect()
-        ->route('alunos.create')
-        ->with('sucesso', "Aluno '{$aluno->nome_completo}' matriculado com sucesso! Nº: {$aluno->numero_matricula}")
-        ->with('ultimo_aluno', $aluno);
-}
+        return redirect()
+            ->route('matriculas.create', $aluno)
+            ->with('sucesso', "Aluno '{$aluno->nome_completo}' cadastrado. Conclua agora a matrícula na turma.");
+    }
 
     // Ver ficha do aluno (RF04)
     public function show(Aluno $aluno)
     {
-        $aluno->load(['matriculas.turma.classe', 'matriculas.anoLectivo']);
+        $aluno->load([
+            'matriculas.turma.classe',
+            'matriculas.anoLectivo',
+            'matriculas.transferencias.turmaOrigem',
+            'matriculas.transferencias.turmaDestino',
+        ]);
 
         return view('alunos.show', compact('aluno'));
     }
@@ -92,6 +120,21 @@ public function store(StoreAlunoRequest $request)
         return redirect()
             ->route('alunos.index')
             ->with('sucesso', 'Aluno inativado. O histórico foi preservado.');
+    }
+
+    // ✅ NOVO: Método que recebe a seleção da lista e manda para o lote
+    public function renovarLote(Request $request)
+    {
+        $dados = $request->validate([
+            'alunos' => 'required|array|min:1',
+            'alunos.*' => 'exists:alunos,id',
+        ], [
+            'alunos.required' => 'Selecione pelo menos 1 aluno.',
+        ]);
+
+        return redirect()
+            ->route('matriculas.renovacao-lote')
+            ->with('info', count($dados['alunos']) . ' aluno(s) selecionado(s). Escolha a turma de destino.');
     }
 
     // Gera número de matrícula sequencial (ex: 2026-0001)

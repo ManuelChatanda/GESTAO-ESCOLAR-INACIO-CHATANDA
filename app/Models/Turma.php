@@ -14,6 +14,7 @@ class Turma extends Model
         'classe_id',
         'curso_id',
         'ano_lectivo_id',
+        'sala_id',
         'capacidade_maxima',
     ];
 
@@ -30,6 +31,11 @@ class Turma extends Model
     public function anoLectivo()
     {
         return $this->belongsTo(AnoLectivo::class);
+    }
+
+    public function sala()
+    {
+        return $this->belongsTo(Sala::class);
     }
 
     public function matriculas()

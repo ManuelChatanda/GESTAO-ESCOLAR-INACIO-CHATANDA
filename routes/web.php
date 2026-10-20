@@ -2,14 +2,20 @@
 
 use App\Http\Controllers\AlunoController;
 use App\Http\Controllers\AnoLectivoController;
+use App\Http\Controllers\AuditoriaController;
 use App\Http\Controllers\ClasseController;
 use App\Http\Controllers\CursoController;
 use App\Http\Controllers\DisciplinaController;
+use App\Http\Controllers\FinanceiroController;
 use App\Http\Controllers\MatriculaController;
 use App\Http\Controllers\NivelEnsinoController;
+use App\Http\Controllers\NotaController;
+use App\Http\Controllers\PautaController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\SalaController;
 use App\Http\Controllers\TurmaController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\ValorTaxaController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -20,7 +26,7 @@ Route::get('/', function () {
     return redirect()->route('login');
 });
 
-Route::get('/dashboard', function () {
+Route::get('/dashboard', function (\App\Services\FinanceiroService $financeiro) {
     $totalAlunos = \App\Models\Aluno::count();
     $totalTurmas = \App\Models\Turma::count();
     $totalDisciplinas = \App\Models\Disciplina::count();
@@ -29,7 +35,39 @@ Route::get('/dashboard', function () {
     $totalNiveisEnsino = \App\Models\NivelEnsino::count();
     $totalClasses = \App\Models\Classe::count();
     $totalUtilizadores = \App\Models\User::count();
-    $totalMensalidades = \App\Models\Mensalidade::where('estado', 'pendente')->count();
+    $mensalidadesAbertas = $financeiro->dividasAbertas()
+        ->withSum('pagamentos', 'valor_pago')
+        ->with(['matricula.aluno', 'matricula.turma'])
+        ->orderBy('data_vencimento')
+        ->get(['id', 'matricula_id', 'valor', 'data_vencimento']);
+    $mensalidadesComSaldo = $mensalidadesAbertas->filter(function ($mensalidade) {
+        $valorCentimos = (int) round((float) $mensalidade->valor * 100);
+        $pagoCentimos = (int) round((float) ($mensalidade->pagamentos_sum_valor_pago ?? 0) * 100);
+
+        return $valorCentimos > $pagoCentimos;
+    });
+    $totalMensalidades = $mensalidadesComSaldo->count();
+    $totalMensalidadesValorPendenteCentimos = $mensalidadesComSaldo->sum(function ($mensalidade) {
+        $valorCentimos = (int) round((float) $mensalidade->valor * 100);
+        $pagoCentimos = (int) round((float) ($mensalidade->pagamentos_sum_valor_pago ?? 0) * 100);
+
+        return max(0, $valorCentimos - $pagoCentimos);
+    });
+    $totalMensalidadesAtrasadas = $mensalidadesComSaldo
+        ->filter(fn ($mensalidade) => $mensalidade->data_vencimento->lt(today()))
+        ->count();
+    $mensalidadesVencidasAlerta = $mensalidadesComSaldo
+        ->filter(fn ($mensalidade) => $mensalidade->data_vencimento->lt(today()))
+        ->take(5)
+        ->map(function ($mensalidade) {
+            $mensalidade->saldo_pendente_centimos = max(
+                0,
+                (int) round((float) $mensalidade->valor * 100)
+                    - (int) round((float) ($mensalidade->pagamentos_sum_valor_pago ?? 0) * 100)
+            );
+
+            return $mensalidade;
+        });
 
     return view('dashboard', compact(
         'totalAlunos',
@@ -40,7 +78,10 @@ Route::get('/dashboard', function () {
         'totalNiveisEnsino',
         'totalClasses',
         'totalUtilizadores',
-        'totalMensalidades'
+        'totalMensalidades',
+        'totalMensalidadesValorPendenteCentimos',
+        'totalMensalidadesAtrasadas',
+        'mensalidadesVencidasAlerta'
     ));
 })->middleware(['auth', 'verified'])->name('dashboard');
 
@@ -55,6 +96,10 @@ Route::middleware('auth')->group(function () {
     // ALUNOS → admin, direcao, secretaria
     // ========================================
     Route::middleware('perfil:admin,direcao,secretaria')->group(function () {
+        // ✅ NOVO: renovação em lote pela lista de alunos (FORMA 3)
+        Route::post('alunos/renovar-lote', [AlunoController::class, 'renovarLote'])
+            ->name('alunos.renovar-lote');
+
         Route::resource('alunos', AlunoController::class);
     });
 
@@ -63,44 +108,148 @@ Route::middleware('auth')->group(function () {
     // → admin, direcao
     // ========================================
     Route::middleware('perfil:admin,direcao')->group(function () {
-        Route::resource('niveis', NivelEnsinoController::class);
-        Route::resource('classes', ClasseController::class);
+
+        Route::resource('niveis', NivelEnsinoController::class)->parameters([
+            'niveis' => 'nivel',
+        ]);
+
+        Route::resource('classes', ClasseController::class)->parameters([
+            'classes' => 'classe',
+        ]);
         Route::resource('cursos', CursoController::class);
         Route::resource('disciplinas', DisciplinaController::class);
         Route::resource('ano_lectivos', AnoLectivoController::class);
+        Route::resource('salas', SalaController::class)->except(['show']);
+        Route::patch('salas/{sala}/toggle', [SalaController::class, 'toggleAtivo'])
+            ->name('salas.toggle');
 
         Route::patch('ano_lectivos/{ano_lectivo}/toggle', [AnoLectivoController::class, 'toggleAtivo'])
             ->name('ano_lectivos.toggle');
+
+        Route::get('auditoria', [AuditoriaController::class, 'index'])->name('auditoria.index');
+
+        // ========================================
+        // 💰 CONFIGURAR VALORES DAS TAXAS
+        // ========================================
+        Route::get('valores', [ValorTaxaController::class, 'index'])->name('valores.index');
+        Route::put('valores', [ValorTaxaController::class, 'update'])->name('valores.update');
     });
 
     // ========================================
-    // TURMAS → todos os perfis
+    // TURMAS
     // ========================================
-    Route::middleware('perfil:admin,direcao,secretaria,professor')->group(function () {
-        Route::resource('turmas', TurmaController::class);
-    });
 
-    // ========================================
-    // GERIR DISCIPLINAS DA TURMA → admin, direcao
-    // ========================================
     Route::middleware('perfil:admin,direcao')->group(function () {
+        Route::get('turmas/create', [TurmaController::class, 'create'])->name('turmas.create');
+        Route::post('turmas', [TurmaController::class, 'store'])->name('turmas.store');
+    });
+
+    Route::middleware('perfil:admin,direcao,secretaria,professor')->group(function () {
+        Route::get('turmas/{turma}/lista-alunos', [TurmaController::class, 'listaAlunos'])
+            ->name('turmas.alunos.lista');
+        Route::get('turmas/{turma}/lista-alunos/csv', [TurmaController::class, 'exportarListaAlunos'])
+            ->name('turmas.alunos.csv');
+        Route::get('turmas/{turma}/lista-alunos/excel', [TurmaController::class, 'exportarListaAlunosExcel'])
+            ->name('turmas.alunos.excel');
+        Route::get('turmas/{turma}/lista-alunos/word', [TurmaController::class, 'exportarListaAlunosWord'])
+            ->name('turmas.alunos.word');
+        Route::get('turmas/{turma}/lista-alunos/pdf', [TurmaController::class, 'exportarListaAlunosPdf'])
+            ->name('turmas.alunos.pdf');
+    });
+
+    Route::middleware('perfil:admin,direcao')->group(function () {
+        Route::get('turmas/{turma}/edit', [TurmaController::class, 'edit'])->name('turmas.edit');
+        Route::put('turmas/{turma}', [TurmaController::class, 'update'])->name('turmas.update');
+        Route::patch('turmas/{turma}', [TurmaController::class, 'update']);
+        Route::delete('turmas/{turma}', [TurmaController::class, 'destroy'])->name('turmas.destroy');
+
         Route::get('turmas/{turma}/disciplinas', [TurmaController::class, 'gerirDisciplinas'])
             ->name('turmas.disciplinas');
-
         Route::post('turmas/{turma}/disciplinas', [TurmaController::class, 'guardarDisciplinas'])
             ->name('turmas.disciplinas.guardar');
     });
 
+    Route::middleware('perfil:admin,direcao,secretaria,professor')->group(function () {
+        Route::get('turmas', [TurmaController::class, 'index'])->name('turmas.index');
+        Route::get('turmas/{turma}', [TurmaController::class, 'show'])->name('turmas.show');
+    });
+
     // ========================================
-    // MATRÍCULAS → admin, direcao, secretaria
+    // NOTAS
+    // ========================================
+    Route::middleware('perfil:admin,direcao,professor')->group(function () {
+        Route::get('notas', [NotaController::class, 'index'])->name('notas.index');
+        Route::post('notas', [NotaController::class, 'store'])->name('notas.store');
+    });
+
+    Route::middleware('perfil:admin,direcao')->patch('notas/{nota}/bloqueio', [NotaController::class, 'toggleBloqueio'])
+        ->name('notas.bloqueio');
+
+    Route::middleware('perfil:admin,direcao')->patch('notas/fechamento-pauta', [NotaController::class, 'toggleFechamento'])
+        ->name('notas.pauta.fechamento');
+
+    Route::middleware('perfil:admin,direcao,secretaria')->group(function () {
+        Route::get('pautas', [PautaController::class, 'index'])->name('pautas.index');
+        Route::get('pautas/pdf', [PautaController::class, 'pdf'])->name('pautas.pdf');
+    });
+
+    Route::middleware('perfil:admin,direcao')->group(function () {
+        Route::get('pautas/resultado-anual', [PautaController::class, 'resultadoAnual'])
+            ->name('pautas.resultado-anual');
+        Route::patch('pautas/matriculas/{matricula}/resultado-anual', [PautaController::class, 'guardarResultadoAnual'])
+            ->name('pautas.resultado-anual.guardar');
+    });
+
+    // ========================================
+    // FINANCEIRO
+    // ========================================
+    Route::middleware('perfil:admin,direcao,secretaria')->prefix('financeiro')->name('financeiro.')->group(function () {
+        Route::get('/', [FinanceiroController::class, 'index'])->name('index');
+        Route::get('/alunos/{aluno}/extrato', [FinanceiroController::class, 'extratoAluno'])
+            ->name('alunos.extrato');
+        Route::post('/mensalidades', [FinanceiroController::class, 'emitirMensalidades'])->name('mensalidades.emitir');
+        Route::post('/mensalidades/{mensalidade}/pagamentos', [FinanceiroController::class, 'registarPagamento'])
+            ->name('pagamentos.store');
+        Route::post('/despesas', [FinanceiroController::class, 'registarDespesa'])->name('despesas.store');
+        Route::get('/pagamentos/{pagamento}/recibo', [FinanceiroController::class, 'recibo'])->name('pagamentos.recibo');
+    });
+
+    // ========================================
+    // MATRÍCULAS
     // ========================================
     Route::middleware('perfil:admin,direcao,secretaria')->group(function () {
+
+        // 1️⃣ Rotas com URL FIXO (create)
         Route::get('matriculas/create/{aluno?}', [MatriculaController::class, 'create'])
             ->name('matriculas.create');
 
+        // ✅ NOVO: Renovação em Lote por Turma (FORMA 2)
+        // ⚠️ DEVE vir ANTES de matriculas/{matricula}
+        Route::get('matriculas/renovacao-lote', [MatriculaController::class, 'renovacaoLoteForm'])
+            ->name('matriculas.renovacao-lote');
+        Route::post('matriculas/renovacao-lote', [MatriculaController::class, 'renovacaoLoteStore'])
+            ->name('matriculas.renovacao-lote.store');
+
+        // 2️⃣ Rotas com sub-caminhos fixos
+        Route::get('alunos/{aluno}/matriculas/renovar', [MatriculaController::class, 'createRenovacao'])
+            ->name('matriculas.renovar.create');
+        Route::post('alunos/{aluno}/matriculas/renovar', [MatriculaController::class, 'storeRenovacao'])
+            ->name('matriculas.renovar.store');
+
+        Route::get('matriculas/{matricula}/transferir', [MatriculaController::class, 'createTransferencia'])
+            ->name('matriculas.transferir.create');
+        Route::post('matriculas/{matricula}/transferir', [MatriculaController::class, 'transferir'])
+            ->name('matriculas.transferir.store');
+
+        // 3️⃣ POST para criar matrícula
         Route::post('matriculas', [MatriculaController::class, 'store'])
             ->name('matriculas.store');
 
+        // 4️⃣ GET para mostrar matrícula (DEPOIS do store)
+        Route::get('matriculas/{matricula}', [MatriculaController::class, 'show'])
+            ->name('matriculas.show');
+
+        // 5️⃣ DELETE
         Route::delete('matriculas/{matricula}', [MatriculaController::class, 'destroy'])
             ->name('matriculas.destroy');
     });

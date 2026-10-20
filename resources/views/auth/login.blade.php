@@ -1,4 +1,61 @@
 <x-guest-layout>
+    <style>
+        .login-panel {
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .login-title {
+            color: #172554;
+            font-size: 1.85rem;
+            font-weight: 700;
+            letter-spacing: -.04em;
+        }
+
+        .login-subtitle {
+            color: #64748b;
+            font-size: .95rem;
+        }
+
+        .login-panel .form-control {
+            border-color: #dbe2ea;
+            border-radius: 10px;
+            min-height: 52px;
+        }
+
+        .login-panel .form-control:focus {
+            border-color: #60a5fa;
+            box-shadow: 0 0 0 .22rem rgba(37, 99, 235, .14);
+        }
+
+        .login-submit {
+            min-height: 52px;
+            border: 0;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            box-shadow: 0 8px 18px rgba(37, 99, 235, .22);
+            font-weight: 600;
+            transition: transform .15s ease, box-shadow .15s ease;
+        }
+
+        .login-submit:hover {
+            background: linear-gradient(135deg, #1d4ed8, #1e40af);
+            box-shadow: 0 10px 22px rgba(37, 99, 235, .28);
+            transform: translateY(-1px);
+        }
+
+        .login-submit:focus-visible {
+            outline: 3px solid rgba(37, 99, 235, .3);
+            outline-offset: 3px;
+        }
+
+        @media (max-width: 991.98px) {
+            .login-title {
+                font-size: 1.65rem;
+            }
+        }
+    </style>
+
     <div class="row g-0 min-vh-100">
         {{-- Lado esquerdo: imagem --}}
         <div class="col-lg-7 d-none d-lg-block p-0 position-relative"
@@ -31,12 +88,17 @@
 
         {{-- Lado direito: formulário --}}
         <div class="col-lg-5 d-flex align-items-center justify-content-center bg-white p-4">
-            <div style="width: 100%; max-width: 400px;">
+            <div class="login-panel">
 
                 {{-- Logo (só aparece em mobile) --}}
                 <div class="text-center mb-4 d-lg-none">
                     <img src="{{ asset('template/assets/images/tuni.png') }}"
                          alt="TANDASOFT" style="max-height: 50px;">
+                </div>
+
+                <div class="mb-4">
+                    <h2 class="login-title mb-2">Bem-vindo de volta</h2>
+                    <p class="login-subtitle mb-0">Introduza os seus dados para aceder ao sistema.</p>
                 </div>
 
                 {{-- Mensagens de erro --}}
@@ -120,7 +182,7 @@
                     </div>
 
                     {{-- Botão Entrar --}}
-                    <button type="submit" class="btn btn-primary btn-lg w-100 mb-3">
+                    <button type="submit" class="btn btn-primary btn-lg login-submit w-100 mb-3">
                         <i class="bi bi-box-arrow-in-right me-2"></i> Entrar
                     </button>
 

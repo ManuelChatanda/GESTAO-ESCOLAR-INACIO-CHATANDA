@@ -10,8 +10,8 @@ class AdminUserSeeder extends Seeder
 {
     public function run(): void
     {
-        User::updateOrCreate(
-            ['email' => 'admin@escola.ao'],
+        User::firstOrCreate(
+            ['email' => 'admin@gmail.com'],
             [
                 'name' => 'Administrador',
                 'password' => Hash::make('admin123'),
@@ -20,7 +20,7 @@ class AdminUserSeeder extends Seeder
             ]
         );
 
-        User::updateOrCreate(
+        User::firstOrCreate(
             ['email' => 'professor@escola.ao'],
             [
                 'name' => 'Professor Teste',
@@ -30,7 +30,7 @@ class AdminUserSeeder extends Seeder
             ]
         );
 
-        User::updateOrCreate(
+        User::firstOrCreate(
             ['email' => 'secretaria@escola.ao'],
             [
                 'name' => 'Secretaria Teste',

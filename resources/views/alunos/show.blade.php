@@ -4,6 +4,9 @@
             <h2 class="fs-4 mb-0">Ficha do Aluno</h2>
         </div>
         <div class="col-md-4 text-end">
+            <a href="{{ route('financeiro.alunos.extrato', $aluno) }}" class="btn btn-outline-success">
+                <i class="bi bi-cash-stack"></i> Extrato financeiro
+            </a>
             <a href="{{ route('alunos.edit', $aluno) }}" class="btn btn-warning">
                 <i class="bi bi-pencil"></i> Editar
             </a>
@@ -60,58 +63,84 @@
                     <p class="text-muted small mb-0">Contacto</p>
                     <p class="fw-medium mb-0">{{ $aluno->contacto_encarregado }}</p>
                 </div>
-                @if ($aluno->email_encarregado)
-                    <div class="col-12">
-                        <p class="text-muted small mb-0">Email do Encarregado</p>
-                        <p class="fw-medium mb-0">{{ $aluno->email_encarregado }}</p>
-                    </div>
-                @endif
             </div>
         </div>
     </div>
 
-    {{-- Turma Atual + Botão de Matrícula --}}
+    {{-- Matrícula do ano letivo atual --}}
     @php
-        $matriculaAtiva = $aluno->matriculas()
-            ->where('estado', 'ativa')
-            ->with(['turma.classe', 'anoLectivo'])
-            ->latest()
-            ->first();
+        $anoActivo = \App\Models\AnoLectivo::where('ativo', true)->first();
+        $matriculasDoAluno = $aluno->matriculas->sortByDesc(
+            fn ($matricula) => $matricula->anoLectivo?->data_inicio?->timestamp ?? 0
+        );
+        $matriculaActiva = $matriculasDoAluno->first(
+            fn ($matricula) => $matricula->estado === 'ativa' && $matricula->anoLectivo?->ativo
+        );
+        $matriculaNoAnoActivo = $matriculasDoAluno->first(
+            fn ($matricula) => $matricula->ano_lectivo_id === $anoActivo?->id
+        );
+        $decisaoAnualMaisRecente = $matriculasDoAluno->first()?->resultadoAnual;
     @endphp
 
     <div class="card mb-3">
         <div class="card-header d-flex justify-content-between align-items-center">
             <h5 class="mb-0">
-                <i class="bi bi-building"></i> Turma Atual
+                <i class="bi bi-building"></i> Matrícula do Ano Letivo Atual
+                @if ($anoActivo)
+                    <span class="text-muted small">({{ $anoActivo->designacao }})</span>
+                @endif
             </h5>
-            <a href="{{ route('matriculas.create', $aluno) }}" class="btn btn-sm btn-primary">
-                <i class="bi bi-plus-lg"></i>
-                {{ $matriculaAtiva ? 'Trocar Turma' : 'Matricular em Turma' }}
-            </a>
+            <div class="d-flex gap-2">
+                @if ($matriculaActiva)
+                    <a href="{{ route('matriculas.transferir.create', $matriculaActiva) }}" class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-arrow-left-right"></i> Transferir de turma
+                    </a>
+                @elseif ($matriculasDoAluno->isEmpty())
+                    <a href="{{ route('matriculas.create', $aluno) }}" class="btn btn-sm btn-primary">
+                        <i class="bi bi-person-plus"></i> Matrícula inicial
+                    </a>
+                @elseif (!$matriculaNoAnoActivo)
+                    @if ($decisaoAnualMaisRecente?->resultado === 'conclui')
+                        <span class="badge text-bg-secondary">
+                            <i class="bi bi-check-circle"></i> Ciclo concluído
+                        </span>
+                    @else
+                        <a href="{{ route('matriculas.renovar.create', $aluno) }}" class="btn btn-sm btn-warning">
+                            <i class="bi bi-arrow-repeat"></i> Renovar matrícula
+                        </a>
+                    @endif
+                @else
+                    <span class="badge text-bg-secondary">
+                        Matrícula {{ $matriculaNoAnoActivo->estado }}
+                    </span>
+                @endif
+            </div>
         </div>
         <div class="card-body">
-            @if ($matriculaAtiva)
+            @if ($matriculaActiva)
                 <div class="row g-3">
                     <div class="col-md-4">
                         <p class="text-muted small mb-0">Turma</p>
-                        <p class="fw-bold mb-0">{{ $matriculaAtiva->turma->nome ?? '—' }}</p>
+                        <p class="fw-bold mb-0">{{ $matriculaActiva->turma->nome ?? '—' }}</p>
                     </div>
                     <div class="col-md-4">
                         <p class="text-muted small mb-0">Classe</p>
-                        <p class="fw-bold mb-0">{{ $matriculaAtiva->turma->classe->nome ?? '—' }}</p>
+                        <p class="fw-bold mb-0">{{ $matriculaActiva->turma->classe->nome ?? '—' }}</p>
                     </div>
                     <div class="col-md-4">
                         <p class="text-muted small mb-0">Ano Lectivo</p>
-                        <p class="fw-bold mb-0">{{ $matriculaAtiva->anoLectivo->designacao ?? '—' }}</p>
-                    </div>
-                    <div class="col-md-4">
-                        <p class="text-muted small mb-0">Data de Matrícula</p>
-                        <p class="fw-bold mb-0">{{ $matriculaAtiva->data_matricula?->format('d/m/Y') }}</p>
+                        <p class="fw-bold mb-0">{{ $matriculaActiva->anoLectivo->designacao ?? '—' }}</p>
                     </div>
                 </div>
             @else
                 <p class="text-muted text-center py-2 mb-0">
-                    Este aluno ainda não está matriculado em nenhuma turma.
+                    @if ($matriculaNoAnoActivo && $matriculaNoAnoActivo->estado !== 'ativa')
+                        A matrícula deste aluno no ano letivo atual está <strong>{{ $matriculaNoAnoActivo->estado }}</strong>.
+                    @elseif ($matriculasDoAluno->isNotEmpty())
+                        O aluno tem histórico mas ainda não foi renovada a matrícula para o ano letivo atual.
+                    @else
+                        Este aluno ainda não tem matrícula.
+                    @endif
                 </p>
             @endif
         </div>
@@ -127,7 +156,7 @@
             </div>
             <div class="card-body">
                 <div class="table-responsive">
-                    <table class="table table-sm table-striped">
+                    <table class="table table-sm table-striped align-middle">
                         <thead>
                             <tr>
                                 <th>Ano Lectivo</th>
@@ -139,7 +168,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach ($aluno->matriculas()->with(['turma.classe', 'anoLectivo'])->latest()->get() as $m)
+                            @foreach ($matriculasDoAluno as $m)
                                 <tr>
                                     <td>{{ $m->anoLectivo->designacao ?? '—' }}</td>
                                     <td>{{ $m->turma->nome ?? '—' }}</td>
@@ -159,14 +188,15 @@
                                         </span>
                                     </td>
                                     <td>
-                                        @if ($m->estado === 'ativa')
-                                            <form method="POST"
-                                                  action="{{ route('matriculas.destroy', $m) }}"
-                                                  onsubmit="return confirm('Cancelar esta matrícula?');"
-                                                  class="d-inline">
+                                        @if ($m->estado === 'ativa' && $m->anoLectivo?->ativo)
+                                            <a href="{{ route('matriculas.transferir.create', $m) }}" class="btn btn-sm btn-outline-primary" title="Transferir de turma">
+                                                <i class="bi bi-arrow-left-right"></i>
+                                            </a>
+                                            <form method="POST" action="{{ route('matriculas.destroy', $m) }}"
+                                                  onsubmit="return confirm('Cancelar esta matrícula?');" class="d-inline">
                                                 @csrf
                                                 @method('DELETE')
-                                                <button class="btn btn-sm btn-outline-danger">
+                                                <button class="btn btn-sm btn-outline-danger" title="Cancelar matrícula">
                                                     <i class="bi bi-x-lg"></i>
                                                 </button>
                                             </form>
@@ -177,28 +207,6 @@
                         </tbody>
                     </table>
                 </div>
-            </div>
-        </div>
-    @endif
-
-    {{-- Zona de Perigo --}}
-    @if ($aluno->estado === 'ativo')
-        <div class="card border-danger">
-            <div class="card-body">
-                <h4 class="text-danger mb-2">
-                    <i class="bi bi-exclamation-triangle"></i> Zona de Perigo
-                </h4>
-                <p class="text-muted small mb-3">
-                    Inativar o aluno (transferência, desistência ou conclusão). O histórico escolar é preservado.
-                </p>
-                <form method="POST" action="{{ route('alunos.destroy', $aluno) }}"
-                      onsubmit="return confirm('Tem a certeza que deseja inativar este aluno?');">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="btn btn-danger">
-                        <i class="bi bi-x-circle"></i> Inativar Aluno
-                    </button>
-                </form>
             </div>
         </div>
     @endif

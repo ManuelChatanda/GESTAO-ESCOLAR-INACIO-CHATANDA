@@ -7,21 +7,33 @@ use App\Http\Requests\UpdateTurmaRequest;
 use App\Models\AnoLectivo;
 use App\Models\Classe;
 use App\Models\Curso;
+use App\Models\Sala;
 use App\Models\Turma;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PhpOffice\PhpWord\IOFactory;
+use PhpOffice\PhpWord\PhpWord;
 
 class TurmaController extends Controller
 {
     // Listagem + pesquisa
     public function index(Request $request)
     {
-        $query = Turma::with(['classe', 'curso', 'anoLectivo']);
+        $query = Turma::with(['classe', 'curso', 'anoLectivo', 'sala']);
+
+        if ($request->user()->isProfessor()) {
+            $query->whereHas('disciplinas', fn ($disciplinas) =>
+                $disciplinas->where('users.id', $request->user()->id)
+            );
+        }
 
         if ($request->filled('pesquisa')) {
             $termo = $request->pesquisa;
             $query->where('nome', 'like', "%{$termo}%")
-                  ->orWhereHas('classe', fn($q) => $q->where('nome', 'like', "%{$termo}%"));
+                ->orWhereHas('classe', fn ($q) => $q->where('nome', 'like', "%{$termo}%"));
         }
 
         $turmas = $query->orderByDesc('id')->paginate(15);
@@ -37,13 +49,14 @@ class TurmaController extends Controller
         $classes = Classe::with('nivelEnsino')->orderBy('ordem')->get();
         $cursos = Curso::where('ativo', true)->orderBy('nome')->get();
         $anosLectivos = AnoLectivo::orderByDesc('designacao')->get();
+        $salas = Sala::where('ativo', true)->orderBy('codigo')->get();
 
-        return view('turmas.create', compact('classes', 'cursos', 'anosLectivos'));
+        return view('turmas.create', compact('classes', 'cursos', 'anosLectivos', 'salas'));
     }
 
     protected function ensureDefaultCatalogs(): void
     {
-        if (!Classe::exists()) {
+        if (! Classe::exists()) {
             $classes = [
                 ['nome' => '1ª Classe', 'ordem' => 1],
                 ['nome' => '2ª Classe', 'ordem' => 2],
@@ -65,14 +78,14 @@ class TurmaController extends Controller
             }
         }
 
-        if (!AnoLectivo::exists()) {
+        if (! AnoLectivo::exists()) {
             $anoAtual = date('Y');
-            $anoLetivo = $anoAtual . '/' . ($anoAtual + 1);
+            $anoLetivo = $anoAtual.'/'.($anoAtual + 1);
 
             AnoLectivo::create([
                 'designacao' => $anoLetivo,
-                'data_inicio' => $anoAtual . '-09-01',
-                'data_fim' => ($anoAtual + 1) . '-07-31',
+                'data_inicio' => $anoAtual.'-09-01',
+                'data_fim' => ($anoAtual + 1).'-07-31',
                 'ativo' => true,
             ]);
         }
@@ -84,8 +97,8 @@ class TurmaController extends Controller
         $dados = $request->validated();
 
         $turmaExistente = Turma::where('nome', $dados['nome'])
-                               ->where('ano_lectivo_id', $dados['ano_lectivo_id'])
-                               ->first();
+            ->where('ano_lectivo_id', $dados['ano_lectivo_id'])
+            ->first();
 
         if ($turmaExistente) {
             return back()
@@ -102,11 +115,142 @@ class TurmaController extends Controller
     }
 
     // Ver detalhes
-    public function show(Turma $turma)
+    public function show(Request $request, Turma $turma)
     {
-        $turma->load(['classe', 'curso', 'anoLectivo', 'matriculas.aluno']);
+        $this->autorizarLeituraTurma($request, $turma);
+        $turma->load(['classe', 'curso', 'anoLectivo', 'sala', 'matriculas.aluno']);
 
         return view('turmas.show', compact('turma'));
+    }
+
+    public function listaAlunos(Request $request, Turma $turma)
+    {
+        $this->autorizarLeituraTurma($request, $turma);
+        $turma->load(['classe', 'curso', 'anoLectivo', 'sala']);
+        $matriculas = $this->matriculasAtivas($turma);
+
+        return view('turmas.lista-alunos', compact('turma', 'matriculas'));
+    }
+
+    public function exportarListaAlunos(Request $request, Turma $turma)
+    {
+        $this->autorizarLeituraTurma($request, $turma);
+        $turma->load(['classe', 'anoLectivo', 'sala']);
+        $matriculas = $this->matriculasAtivas($turma);
+
+        return response()->streamDownload(function () use ($turma, $matriculas) {
+            $saida = fopen('php://output', 'w');
+            fwrite($saida, "\xEF\xBB\xBF");
+            fputcsv($saida, ['Nº Matrícula', 'Nome do Aluno', 'Turma', 'Sala', 'Classe', 'Ano Letivo', 'Data da Matrícula'], ';');
+
+            foreach ($matriculas as $matricula) {
+                fputcsv($saida, [
+                    $matricula->aluno->numero_matricula,
+                    $this->textoSeguroCsv($matricula->aluno->nome_completo),
+                    $turma->nome,
+                    $turma->sala?->codigo,
+                    $turma->classe?->nome,
+                    $turma->anoLectivo?->designacao,
+                    $matricula->data_matricula?->format('d/m/Y'),
+                ], ';');
+            }
+
+            fclose($saida);
+        }, 'lista-alunos-turma-'.$turma->id.'.csv', [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    public function exportarListaAlunosExcel(Request $request, Turma $turma)
+    {
+        $this->autorizarLeituraTurma($request, $turma);
+        $turma->load(['classe', 'anoLectivo', 'sala']);
+        $matriculas = $this->matriculasAtivas($turma);
+        $planilha = new Spreadsheet();
+        $folha = $planilha->getActiveSheet();
+        $folha->setTitle('Lista de alunos');
+        $folha->fromArray([
+            ['Lista de alunos'],
+            ['Turma', $turma->nome],
+            ['Sala', $turma->sala?->codigo ?? '—'],
+            ['Classe', $turma->classe?->nome ?? '—'],
+            ['Ano letivo', $turma->anoLectivo?->designacao ?? '—'],
+            ['Total de alunos', $matriculas->count()],
+            [],
+            ['Nº Matrícula', 'Nome do aluno', 'Data da matrícula'],
+        ], null, 'A1');
+        $folha->getStyle('A1')->getFont()->setBold(true)->setSize(16);
+        $folha->getStyle('A8:C8')->getFont()->setBold(true);
+        $folha->getStyle('A8:C8')->getFill()->setFillType('solid')->getStartColor()->setARGB('FFE8EEE8');
+        $folha->getColumnDimension('A')->setWidth(22);
+        $folha->getColumnDimension('B')->setWidth(42);
+        $folha->getColumnDimension('C')->setWidth(22);
+
+        foreach ($matriculas as $indice => $matricula) {
+            $linha = $indice + 9;
+            $folha->setCellValueExplicit('A'.$linha, $this->textoSeguroCsv($matricula->aluno->numero_matricula), DataType::TYPE_STRING);
+            $folha->setCellValueExplicit('B'.$linha, $this->textoSeguroCsv($matricula->aluno->nome_completo), DataType::TYPE_STRING);
+            $folha->setCellValueExplicit('C'.$linha, $matricula->data_matricula?->format('d/m/Y') ?? '', DataType::TYPE_STRING);
+        }
+
+        $escritor = new Xlsx($planilha);
+
+        return response()->streamDownload(
+            fn () => $escritor->save('php://output'),
+            'lista-alunos-turma-'.$turma->id.'.xlsx',
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+        );
+    }
+
+    public function exportarListaAlunosWord(Request $request, Turma $turma)
+    {
+        $this->autorizarLeituraTurma($request, $turma);
+        $turma->load(['classe', 'anoLectivo', 'sala']);
+        $matriculas = $this->matriculasAtivas($turma);
+        $documento = new PhpWord();
+        $secao = $documento->addSection();
+        $secao->addText(config('app.name'), ['size' => 10, 'color' => '526052']);
+        $secao->addTitle('Lista de alunos', 1);
+        $secao->addText('Turma: '.$turma->nome.'    Classe: '.($turma->classe?->nome ?? '—'));
+        $secao->addText('Sala: '.($turma->sala?->codigo ?? '—'));
+        $secao->addText('Ano letivo: '.($turma->anoLectivo?->designacao ?? '—').'    Total: '.$matriculas->count());
+
+        $tabela = $secao->addTable([
+            'borderSize' => 6,
+            'borderColor' => 'AEB8AE',
+            'cellMargin' => 80,
+        ]);
+        $tabela->addRow();
+        foreach (['Nº Matrícula', 'Nome do aluno', 'Data da matrícula'] as $cabecalho) {
+            $tabela->addCell(3000, ['bgColor' => 'E8EEE8'])->addText($cabecalho, ['bold' => true]);
+        }
+
+        foreach ($matriculas as $matricula) {
+            $tabela->addRow();
+            $tabela->addCell(3000)->addText($matricula->aluno->numero_matricula);
+            $tabela->addCell(5000)->addText($matricula->aluno->nome_completo);
+            $tabela->addCell(3000)->addText($matricula->data_matricula?->format('d/m/Y') ?? '');
+        }
+
+        $caminhoTemporario = tempnam(sys_get_temp_dir(), 'lista-alunos-');
+        IOFactory::createWriter($documento, 'Word2007')->save($caminhoTemporario);
+
+        return response()->download(
+            $caminhoTemporario,
+            'lista-alunos-turma-'.$turma->id.'.docx',
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
+        )->deleteFileAfterSend(true);
+    }
+
+    public function exportarListaAlunosPdf(Request $request, Turma $turma)
+    {
+        $this->autorizarLeituraTurma($request, $turma);
+        $turma->load(['classe', 'anoLectivo', 'sala']);
+        $matriculas = $this->matriculasAtivas($turma);
+
+        return Pdf::loadView('turmas.lista-alunos-pdf', compact('turma', 'matriculas'))
+            ->setPaper('a4', 'portrait')
+            ->download('lista-alunos-turma-'.$turma->id.'.pdf');
     }
 
     // Formulário de edição
@@ -115,8 +259,12 @@ class TurmaController extends Controller
         $classes = Classe::with('nivelEnsino')->orderBy('ordem')->get();
         $cursos = Curso::where('ativo', true)->orderBy('nome')->get();
         $anosLectivos = AnoLectivo::orderByDesc('designacao')->get();
+        $salas = Sala::where('ativo', true)
+            ->orWhereKey($turma->sala_id)
+            ->orderBy('codigo')
+            ->get();
 
-        return view('turmas.edit', compact('turma', 'classes', 'cursos', 'anosLectivos'));
+        return view('turmas.edit', compact('turma', 'classes', 'cursos', 'anosLectivos', 'salas'));
     }
 
     // Gravar alterações
@@ -145,6 +293,34 @@ class TurmaController extends Controller
             ->with('sucesso', 'Turma eliminada com sucesso!');
     }
 
+    private function matriculasAtivas(Turma $turma)
+    {
+        return $turma->matriculas()
+            ->with('aluno')
+            ->where('ano_lectivo_id', $turma->ano_lectivo_id)
+            ->where('estado', 'ativa')
+            ->get()
+            ->sortBy(fn ($matricula) => mb_strtolower($matricula->aluno->nome_completo))
+            ->values();
+    }
+
+    private function textoSeguroCsv(?string $valor): string
+    {
+        $valor = $valor ?? '';
+
+        return preg_match('/^[=+\-@\t\r]/u', $valor) ? "'".$valor : $valor;
+    }
+
+    private function autorizarLeituraTurma(Request $request, Turma $turma): void
+    {
+        if ($request->user()->isProfessor()) {
+            abort_unless(
+                $turma->disciplinas()->wherePivot('user_id', $request->user()->id)->exists(),
+                403
+            );
+        }
+    }
+
     /**
      * Mostra a interface para gerir disciplinas e professores de uma turma
      */
@@ -160,7 +336,7 @@ class TurmaController extends Controller
         if ($turma->curso_id) {
             $query->where(function ($q) use ($turma) {
                 $q->whereNull('curso_id')
-                  ->orWhere('curso_id', $turma->curso_id);
+                    ->orWhere('curso_id', $turma->curso_id);
             });
         } else {
             $query->whereNull('curso_id');
@@ -193,28 +369,54 @@ class TurmaController extends Controller
      */
     public function guardarDisciplinas(\Illuminate\Http\Request $request, Turma $turma)
     {
-        $request->validate([
+        $dados = $request->validate([
             'professores' => 'array',
-            'professores.*' => 'nullable|exists:users,id',
+            'professores.*' => [
+                'nullable',
+                'integer',
+                \Illuminate\Validation\Rule::exists('users', 'id')
+                    ->where('perfil', 'professor')
+                    ->where('ativo', true),
+            ],
         ]);
 
-        \DB::table('turma_disciplina_professor')
-            ->where('turma_id', $turma->id)
-            ->delete();
+        $disciplinasQuery = \App\Models\Disciplina::where('classe_id', $turma->classe_id);
 
-        $professores = $request->input('professores', []);
-        $total = 0;
-
-        foreach ($professores as $disciplinaId => $userId) {
-            \DB::table('turma_disciplina_professor')->insert([
-                'turma_id' => $turma->id,
-                'disciplina_id' => $disciplinaId,
-                'user_id' => $userId ?: null,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-            $total++;
+        if ($turma->curso_id) {
+            $disciplinasQuery->where(function ($query) use ($turma) {
+                $query->whereNull('curso_id')
+                    ->orWhere('curso_id', $turma->curso_id);
+            });
+        } else {
+            $disciplinasQuery->whereNull('curso_id');
         }
+
+        $disciplinasPermitidas = $disciplinasQuery->pluck('id')->all();
+        $professores = $dados['professores'] ?? [];
+
+        abort_if(
+            array_diff(array_map('intval', array_keys($professores)), $disciplinasPermitidas),
+            422,
+            'Uma ou mais disciplinas não pertencem à classe ou ao curso desta turma.'
+        );
+
+        \DB::transaction(function () use ($turma, $professores) {
+            \DB::table('turma_disciplina_professor')
+                ->where('turma_id', $turma->id)
+                ->delete();
+
+            foreach ($professores as $disciplinaId => $userId) {
+                \DB::table('turma_disciplina_professor')->insert([
+                    'turma_id' => $turma->id,
+                    'disciplina_id' => $disciplinaId,
+                    'user_id' => $userId ?: null,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        });
+
+        $total = count($professores);
 
         return redirect()
             ->route('turmas.disciplinas', $turma)
