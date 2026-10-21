@@ -111,6 +111,9 @@ class FinanceiroController extends Controller
             );
         }
 
+        // ✅ NOVO: Enviar a lista de alunos para o JavaScript do formulário
+        $matriculasAtivas = Matricula::with('aluno')->where('estado', 'ativa')->get();
+
         return view('financeiro.index', [
             'mes' => $mes,
             'ano' => $ano,
@@ -136,6 +139,7 @@ class FinanceiroController extends Controller
                 ->whereBetween('data_despesa', [$inicio, $fim])
                 ->orderByDesc('data_despesa')->orderByDesc('id')->limit(10)->get(),
             'turmas' => Turma::with(['classe', 'anoLectivo'])->orderBy('nome')->get(),
+            'matriculasAtivas' => $matriculasAtivas, // ✅ Nova variável
             'financeiro' => $financeiro,
         ]);
     }
@@ -229,12 +233,16 @@ class FinanceiroController extends Controller
         ]);
     }
 
+    /**
+     * ✅ ATUALIZADO: Emitir propinas para vários meses e para um aluno específico.
+     */
     public function emitirMensalidades(Request $request, FinanceiroService $financeiro)
     {
         $dados = $request->validate([
             'turma_id' => ['required', 'integer', 'exists:turmas,id'],
             'matricula_id' => ['nullable', 'integer', 'exists:matriculas,id'],
-            'mes' => ['required', 'integer', 'between:1,12'],
+            'meses' => ['required', 'array', 'min:1'], // ✅ Array de meses
+            'meses.*' => ['integer', 'between:1,12'],
             'ano' => ['required', 'integer', 'between:2000,2100'],
             'valor' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:99999999'],
             'data_vencimento' => ['required', 'date'],
@@ -245,49 +253,50 @@ class FinanceiroController extends Controller
             $query->whereKey($dados['matricula_id']);
         }
         $matriculas = $query->get();
-        abort_if($matriculas->isEmpty(), 422, 'Não existem matrículas activas para emitir a cobrança.');
+        abort_if($matriculas->isEmpty(), 422, 'Não existem matrículas activas.');
 
         $valor = $financeiro->valor($financeiro->centimos($dados['valor']));
         $emitidas = 0;
-        $ignoradas = [];
+        $ignoradas = 0;
 
         DB::transaction(function () use ($matriculas, $dados, $valor, &$emitidas, &$ignoradas) {
             foreach ($matriculas as $matricula) {
-                $existe = Mensalidade::where('matricula_id', $matricula->id)
-                    ->where('tipo', 'propina')
-                    ->where('mes', $dados['mes'])
-                    ->where('ano', $dados['ano'])
-                    ->exists();
+                // Loop para os vários meses
+                foreach ($dados['meses'] as $mes) {
+                    $existe = Mensalidade::where('matricula_id', $matricula->id)
+                        ->where('tipo', 'propina')
+                        ->where('mes', $mes)
+                        ->where('ano', $dados['ano'])
+                        ->exists();
 
-                if ($existe) {
-                    $aluno = $matricula->aluno;
-                    $ignoradas[] = $aluno ? $aluno->nome_completo : "Matrícula {$matricula->id}";
-                    continue;
+                    if ($existe) {
+                        $ignoradas++;
+                        continue;
+                    }
+
+                    Mensalidade::create([
+                        'matricula_id' => $matricula->id,
+                        'mes' => $mes,
+                        'ano' => $dados['ano'],
+                        'tipo' => 'propina',
+                        'origem' => 'financeiro',
+                        'is_adiantamento' => false,
+                        'descricao' => 'Propina ' . $this->nomeMes($mes) . ' ' . $dados['ano'],
+                        'valor' => $valor,
+                        'estado' => 'pendente',
+                        'data_vencimento' => $dados['data_vencimento'],
+                    ]);
+                    $emitidas++;
                 }
-
-                Mensalidade::create([
-                    'matricula_id' => $matricula->id,
-                    'mes' => $dados['mes'],
-                    'ano' => $dados['ano'],
-                    'tipo' => 'propina',
-                    'origem' => 'financeiro',
-                    'is_adiantamento' => false,
-                    'descricao' => 'Propina ' . $this->nomeMes($dados['mes']) . ' ' . $dados['ano'],
-                    'valor' => $valor,
-                    'estado' => 'pendente',
-                    'data_vencimento' => $dados['data_vencimento'],
-                ]);
-
-                $emitidas++;
             }
         });
 
         $mensagem = "{$emitidas} cobrança(s) emitida(s).";
-        if (count($ignoradas) > 0) {
-            $mensagem .= " " . count($ignoradas) . " ignorada(s) (já existiam).";
+        if ($ignoradas > 0) {
+            $mensagem .= " {$ignoradas} ignorada(s) (já existiam).";
         }
 
-        return redirect()->route('financeiro.index', ['mes' => $dados['mes'], 'ano' => $dados['ano']])
+        return redirect()->route('financeiro.index', ['mes' => $dados['meses'][0], 'ano' => $dados['ano']])
             ->with('sucesso', $mensagem);
     }
 

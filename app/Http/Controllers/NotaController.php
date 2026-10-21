@@ -294,6 +294,32 @@ class NotaController extends Controller
         );
     }
 
+    /**
+     * ✅ NOVO: Gerar o PDF da Mini-Pauta (Modelo Ministério)
+     */
+    public function exportarPdf(Request $request)
+    {
+        $request->validate([
+            'turma_id' => 'required|integer|exists:turmas,id',
+            'disciplina_id' => 'required|integer|exists:disciplinas,id',
+            'periodo' => 'required|string'
+        ]);
+
+        $turma = Turma::with(['classe', 'anoLectivo'])->findOrFail($request->turma_id);
+        $disciplina = Disciplina::findOrFail($request->disciplina_id);
+        
+        $matriculas = Matricula::with('aluno')
+            ->where('turma_id', $turma->id)
+            ->where('ano_lectivo_id', $turma->ano_lectivo_id)
+            ->where('estado', 'ativa')
+            ->orderBy('id')
+            ->get();
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdfs.mini-pauta', compact('turma', 'disciplina', 'matriculas', 'request'));
+        
+        return $pdf->setPaper('a4', 'landscape')->stream('mini-pauta.pdf');
+    }
+
     private function turmaAutorizada(Request $request, int $turmaId): Turma
     {
         $query = Turma::query();

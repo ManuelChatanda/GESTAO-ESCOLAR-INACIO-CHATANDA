@@ -96,7 +96,6 @@ Route::middleware('auth')->group(function () {
     // ALUNOS → admin, direcao, secretaria
     // ========================================
     Route::middleware('perfil:admin,direcao,secretaria')->group(function () {
-        // ✅ NOVO: renovação em lote pela lista de alunos (FORMA 3)
         Route::post('alunos/renovar-lote', [AlunoController::class, 'renovarLote'])
             ->name('alunos.renovar-lote');
 
@@ -180,6 +179,9 @@ Route::middleware('auth')->group(function () {
     Route::middleware('perfil:admin,direcao,professor')->group(function () {
         Route::get('notas', [NotaController::class, 'index'])->name('notas.index');
         Route::post('notas', [NotaController::class, 'store'])->name('notas.store');
+        
+        // ✅ NOVO: Rota para gerar o PDF da Mini-Pauta
+        Route::get('notas/pdf', [NotaController::class, 'exportarPdf'])->name('notas.pdf');
     });
 
     Route::middleware('perfil:admin,direcao')->patch('notas/{nota}/bloqueio', [NotaController::class, 'toggleBloqueio'])
@@ -219,18 +221,14 @@ Route::middleware('auth')->group(function () {
     // ========================================
     Route::middleware('perfil:admin,direcao,secretaria')->group(function () {
 
-        // 1️⃣ Rotas com URL FIXO (create)
         Route::get('matriculas/create/{aluno?}', [MatriculaController::class, 'create'])
             ->name('matriculas.create');
 
-        // ✅ NOVO: Renovação em Lote por Turma (FORMA 2)
-        // ⚠️ DEVE vir ANTES de matriculas/{matricula}
         Route::get('matriculas/renovacao-lote', [MatriculaController::class, 'renovacaoLoteForm'])
             ->name('matriculas.renovacao-lote');
         Route::post('matriculas/renovacao-lote', [MatriculaController::class, 'renovacaoLoteStore'])
             ->name('matriculas.renovacao-lote.store');
 
-        // 2️⃣ Rotas com sub-caminhos fixos
         Route::get('alunos/{aluno}/matriculas/renovar', [MatriculaController::class, 'createRenovacao'])
             ->name('matriculas.renovar.create');
         Route::post('alunos/{aluno}/matriculas/renovar', [MatriculaController::class, 'storeRenovacao'])
@@ -241,15 +239,12 @@ Route::middleware('auth')->group(function () {
         Route::post('matriculas/{matricula}/transferir', [MatriculaController::class, 'transferir'])
             ->name('matriculas.transferir.store');
 
-        // 3️⃣ POST para criar matrícula
         Route::post('matriculas', [MatriculaController::class, 'store'])
             ->name('matriculas.store');
 
-        // 4️⃣ GET para mostrar matrícula (DEPOIS do store)
         Route::get('matriculas/{matricula}', [MatriculaController::class, 'show'])
             ->name('matriculas.show');
 
-        // 5️⃣ DELETE
         Route::delete('matriculas/{matricula}', [MatriculaController::class, 'destroy'])
             ->name('matriculas.destroy');
     });
@@ -267,3 +262,4 @@ Route::middleware('auth')->group(function () {
 });
 
 require __DIR__.'/auth.php';
+

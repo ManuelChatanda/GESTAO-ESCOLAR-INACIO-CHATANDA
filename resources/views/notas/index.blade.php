@@ -313,9 +313,23 @@
                             </tbody>
                         </table>
                     </div>
-                    <button form="form-notas" type="submit" class="btn btn-primary" @disabled($pautaBloqueada)>
-                        <i class="bi bi-save"></i> Guardar notas
-                    </button>
+                    
+                    {{-- ✅ BOTÕES DE AÇÃO (Guardar + PDF) --}}
+                    <div class="d-flex gap-2 mt-3">
+                        <button form="form-notas" type="submit" class="btn btn-primary" @disabled($pautaBloqueada)>
+                            <i class="bi bi-save"></i> Guardar notas
+                        </button>
+
+                        {{-- Botão para gerar o PDF da Mini-Pauta --}}
+                        @if(request('turma_id') && request('disciplina_id') && request('periodo'))
+                            <a href="{{ route('notas.pdf', ['turma_id' => request('turma_id'), 'disciplina_id' => request('disciplina_id'), 'periodo' => request('periodo')]) }}" 
+                               target="_blank" 
+                               class="btn btn-danger">
+                                <i class="bi bi-file-earmark-pdf"></i> Imprimir Mini-Pauta (PDF)
+                            </a>
+                        @endif
+                    </div>
+
                 @else
                     <p class="text-center text-muted py-3 mb-0">Não há alunos com matrícula activa nesta turma.</p>
                 @endif

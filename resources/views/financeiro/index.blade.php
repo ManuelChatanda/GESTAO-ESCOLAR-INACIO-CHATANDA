@@ -15,11 +15,11 @@
             <p class="text-muted mb-0">Cobranças, recebimentos, despesas e controlo de caixa em kwanzas.</p>
         </div>
         
-        {{-- ✅ NOVO FILTRO AQUI --}}
+        {{-- FILTRO DE MÊS/ANO/TIPO --}}
         <form method="GET" action="{{ route('financeiro.index') }}" class="d-flex gap-2 align-items-end">
             <div>
                 <label class="form-label small mb-0 text-muted">Mês</label>
-                <select name="mes" class="form-select" aria-label="Mês de consulta">
+                <select name="mes" class="form-select">
                     @foreach ($meses as $numero => $nome)
                         <option value="{{ $numero }}" @selected($mes === $numero)>{{ $nome }}</option>
                     @endforeach
@@ -27,7 +27,7 @@
             </div>
             <div>
                 <label class="form-label small mb-0 text-muted">Ano</label>
-                <input type="number" name="ano" class="form-control" value="{{ $ano }}" min="2000" max="2100" aria-label="Ano de consulta">
+                <input type="number" name="ano" class="form-control" value="{{ $ano }}" min="2000" max="2100">
             </div>
             <div>
                 <label class="form-label small mb-0 text-muted">Filtrar por</label>
@@ -39,7 +39,6 @@
             </div>
             <button class="btn btn-outline-primary" type="submit">Consultar</button>
         </form>
-        {{-- ✅ FIM DO FILTRO --}}
     </div>
 
     @if (session('sucesso'))
@@ -82,7 +81,7 @@
         <div class="card-body">
             <h3 class="fs-6 mb-2">Como usar o módulo financeiro</h3>
             <p class="text-muted small mb-3">
-                Emita a cobrança do mês para uma turma; depois, registe cada valor recebido na linha do aluno.
+                Emita a cobrança do mês para uma turma ou para um aluno específico; depois, registe cada valor recebido na linha do aluno.
                 Consulte as dívidas para acompanhar saldos e registe separadamente os gastos da escola.
             </p>
             <nav class="d-flex flex-wrap gap-2" aria-label="Secções financeiras">
@@ -109,57 +108,61 @@
                 <strong>Registar recebimento</strong>. Pode lançar o pagamento total ou parcial.
             </p>
         </div>
-    <div class="row g-3 mb-4">
-        <div class="col-lg-6">
-            <div class="card h-100">
-                <div class="card-header"><strong>Emitir cobranças mensais</strong></div>
-                <div class="card-body">
-                    <form method="POST" action="{{ route('financeiro.mensalidades.emitir') }}" class="row g-3">
-                        @csrf
-                        <div class="col-md-6">
-                            <label class="form-label" for="turma_id">Turma activa</label>
-                            <select class="form-select" id="turma_id" name="turma_id" required>
-                                <option value="">Seleciona a turma</option>
-                                @foreach ($turmas as $turma)
-                                    <option value="{{ $turma->id }}">
-                                        {{ $turma->nome }} — {{ $turma->classe->nome ?? 'Sem classe' }}
-                                        ({{ $turma->anoLectivo->designacao ?? 'Sem ano lectivo' }})
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label" for="mes_cobranca">Mês</label>
-                            <select class="form-select" id="mes_cobranca" name="mes" required>
-                                @foreach ($meses as $numero => $nome)
-                                    <option value="{{ $numero }}" @selected($mes === $numero)>{{ $nome }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label" for="ano_cobranca">Ano</label>
-                            <input class="form-control" id="ano_cobranca" type="number" name="ano" value="{{ $ano }}"
-                                   min="2000" max="2100" required>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label" for="valor_cobranca">Valor por aluno (Kz)</label>
-                            <input class="form-control" id="valor_cobranca" type="number" name="valor" min="0.01"
-                                   step="0.01" max="99999999" required>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label" for="vencimento">Data de vencimento</label>
-                            <input class="form-control" id="vencimento" type="date" name="data_vencimento"
-                                   value="{{ now()->endOfMonth()->format('Y-m-d') }}" required>
-                        </div>
-                        <div class="col-12">
-                            <button type="submit" class="btn btn-primary">
-                                <i class="bi bi-file-earmark-plus"></i> Emitir cobranças da turma
-                            </button>
-                            <div class="form-text">Não duplica cobranças que já existam para o mesmo aluno, mês e ano.</div>
-                        </div>
-                    </form>
+    
+    <div class="card mb-4">
+        <div class="card-header"><strong>Emitir cobranças mensais</strong></div>
+        <div class="card-body">
+            <form method="POST" action="{{ route('financeiro.mensalidades.emitir') }}" class="row g-3">
+                @csrf
+                <div class="col-md-4">
+                    <label class="form-label">Turma activa</label>
+                    <select class="form-select" id="turma_id" name="turma_id" required>
+                        <option value="">Seleciona a turma</option>
+                        @foreach ($turmas as $turma)
+                            <option value="{{ $turma->id }}">{{ $turma->nome }} ({{ $turma->classe->nome ?? '' }})</option>
+                        @endforeach
+                    </select>
                 </div>
-            </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">Aluno (Opcional)</label>
+                    <select class="form-select" id="matricula_id" name="matricula_id">
+                        <option value="">Todos os alunos da turma</option>
+                        {{-- Preenchido via JavaScript --}}
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label">Ano</label>
+                    <input class="form-control" type="number" name="ano" value="{{ $ano }}" required>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label">Valor (Kz)</label>
+                    <input class="form-control" type="number" name="valor" min="0.01" step="0.01" required>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">Data de vencimento</label>
+                    <input class="form-control" type="date" name="data_vencimento" value="{{ now()->endOfMonth()->format('Y-m-d') }}" required>
+                </div>
+
+                <div class="col-md-8">
+                    <label class="form-label d-block">Meses a Cobrar</label>
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach ($meses as $num => $nome)
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="meses[]" value="{{ $num }}" id="mes_{{ $num }}">
+                                <label class="form-check-label" for="mes_{{ $num }}">{{ $nome }}</label>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+
+                <div class="col-12">
+                    <button type="submit" class="btn btn-primary">Emitir cobranças</button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -190,7 +193,6 @@
                                 <div class="small text-muted">{{ $mensalidade->matricula->aluno->numero_matricula }}</div>
                             </td>
                             <td>{{ $mensalidade->matricula->turma->nome ?? '—' }}</td>
-                            {{-- ✅ CORREÇÃO AQUI: Mostra a descrição se existir --}}
                             <td>
                                 {{ $mensalidade->descricao ?? ($meses[$mensalidade->mes] ?? $mensalidade->mes) . ' ' . $mensalidade->ano }}
                             </td>
@@ -286,7 +288,6 @@
                                 <div class="small text-muted">{{ $divida->matricula->aluno->numero_matricula }}</div>
                             </td>
                             <td>{{ $divida->matricula->turma->nome ?? '—' }}</td>
-                            {{-- ✅ CORREÇÃO AQUI: Mostra a descrição se existir --}}
                             <td>
                                 {{ $divida->descricao ?? ($meses[$divida->mes] ?? $divida->mes) . ' ' . $divida->ano }}
                             </td>
@@ -422,4 +423,27 @@
         </div>
     </div>
     </section>
+
+    {{-- SCRIPT PARA CARREGAR OS ALUNOS DA TURMA --}}
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const turmaSelect = document.getElementById('turma_id');
+        const alunoSelect = document.getElementById('matricula_id');
+        const matriculas = @json($matriculasAtivas ?? []);
+
+        turmaSelect.addEventListener('change', function () {
+            const turmaId = this.value;
+            alunoSelect.innerHTML = '<option value="">Todos os alunos da turma</option>';
+            if (!turmaId) return;
+
+            const alunosDaTurma = matriculas.filter(m => m.turma_id == turmaId);
+            alunosDaTurma.forEach(m => {
+                const option = document.createElement('option');
+                option.value = m.id;
+                option.textContent = m.aluno.nome_completo + ' (' + m.aluno.numero_matricula + ')';
+                alunoSelect.appendChild(option);
+            });
+        });
+    });
+    </script>
 </x-app-layout>
