@@ -96,6 +96,26 @@
                          alt="TANDASOFT" style="max-height: 50px;">
                 </div>
 
+                {{-- ✅ NOVO: AVISO DE LICENÇA EXPIRADA --}}
+                @if (session('erro_licenca'))
+                    <div class="alert alert-danger text-center border-2 border-danger mb-4">
+                        <i class="bi bi-exclamation-triangle-fill fs-4 d-block mb-2"></i>
+                        <strong>{{ session('erro_licenca') }}</strong>
+                        <hr class="my-2">
+                        <small class="text-muted d-block mb-2">Apenas o Administrador do Sistema pode renovar.</small>
+                        <a href="{{ route('renovar.form') }}" class="btn btn-sm btn-dark fw-bold w-100">
+                            <i class="bi bi-shield-lock me-1"></i> Renovar Licença (Admin)
+                        </a>
+                    </div>
+                @endif
+
+                {{-- ✅ NOVO: AVISO DE SUCESSO APÓS RENOVAÇÃO --}}
+                @if (session('sucesso'))
+                    <div class="alert alert-success text-center mb-4">
+                        <i class="bi bi-check-circle-fill me-1"></i> {{ session('sucesso') }}
+                    </div>
+                @endif
+
                 <div class="mb-4">
                     <h2 class="login-title mb-2">Bem-vindo de volta</h2>
                     <p class="login-subtitle mb-0">Introduza os seus dados para aceder ao sistema.</p>

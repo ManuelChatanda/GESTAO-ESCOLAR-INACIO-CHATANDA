@@ -17,8 +17,7 @@
 
     @if ($errors->any())
         <div class="alert alert-danger">
-            <strong>Corrige os seguintes erros:</strong>
-            <ul class="mb-0 mt-2">
+            <ul class="mb-0">
                 @foreach ($errors->all() as $erro)
                     <li>{{ $erro }}</li>
                 @endforeach
@@ -48,9 +47,7 @@
                         <tbody>
                             @foreach ($classes as $classe)
                                 <tr>
-                                    <td>
-                                        <strong>{{ $classe->nome }}</strong>
-                                    </td>
+                                    <td><strong>{{ $classe->nome }}</strong></td>
                                     @foreach ($tipos as $tipo => $label)
                                         @php($key = "{$classe->id}_{$tipo}")
                                         @php($valorAtual = $valores->get($key)?->valor ?? '')
@@ -74,11 +71,8 @@
                     <button type="submit" class="btn btn-primary">
                         <i class="bi bi-check-lg"></i> Guardar Valores
                     </button>
-                    <a href="{{ route('dashboard') }}" class="btn btn-secondary">
-                        Cancelar
-                    </a>
+                    <a href="{{ route('dashboard') }}" class="btn btn-secondary">Cancelar</a>
                 </div>
-
             </form>
         </div>
     </div>

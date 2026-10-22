@@ -2,7 +2,7 @@
 <html lang="pt">
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-    <title>{{ config('app.name', 'Gestão Escolar') }}</title>
+    <title>Gestão Escolar</title>
 
     <script>
       (() => {
@@ -30,12 +30,11 @@
     <style>
         /* ====== SIDEBAR PREMIUM ====== */
         .sidebar-clean {
-            background: #0f172a !important; /* Azul profundo */
+            background: #0f172a !important;
             border-right: 1px solid rgba(255, 255, 255, 0.1) !important;
             box-shadow: 4px 0 24px rgba(0, 0, 0, 0.2);
         }
 
-        /* Marca (Logo) */
         .sidebar-clean .brand-link {
             padding: 1.5rem;
             border-bottom: 1px solid rgba(255, 255, 255, 0.1);
@@ -48,6 +47,7 @@
             width: auto;
             margin: 0;
             float: none;
+            object-fit: contain;
         }
         .sidebar-clean .brand-text {
             color: #ffffff !important;
@@ -56,9 +56,8 @@
             letter-spacing: -0.5px;
         }
 
-        /* Títulos das secções */
         .sidebar-clean .nav-header {
-            color: #94a3b8 !important; /* Cinza claro para os títulos */
+            color: #94a3b8 !important;
             font-size: .7rem;
             font-weight: 800;
             letter-spacing: 1.5px;
@@ -66,7 +65,6 @@
             padding: 1.5rem 1.5rem .5rem !important;
         }
 
-        /* Links Base */
         .sidebar-clean .sidebar-link {
             display: flex;
             align-items: center;
@@ -74,7 +72,7 @@
             margin: 4px 12px;
             padding: 10px 14px !important;
             border-radius: 12px;
-            color: #ffffff !important; /* Texto branco puro */
+            color: #ffffff !important;
             transition: all 0.3s ease;
             border: 1px solid transparent;
         }
@@ -90,17 +88,15 @@
             color: #ffffff !important;
         }
 
-        /* Ícones MANTÊM AS SUAS CORES */
         .sidebar-clean .sidebar-link .nav-icon {
             font-size: 1.2rem;
             width: 28px;
             margin-right: 12px;
             text-align: center;
-            color: var(--cor, #94a3b8); /* Usa a cor do atributo style */
+            color: var(--cor, #94a3b8);
             transition: all 0.3s ease;
         }
 
-        /* Hover nos Links */
         .sidebar-clean .sidebar-link:hover {
             background: rgba(255, 255, 255, 0.08) !important;
             border-color: rgba(255, 255, 255, 0.15);
@@ -111,7 +107,6 @@
             text-shadow: 0 0 10px var(--cor);
         }
 
-        /* Item ATIVO (Glassmorphism + Luz) */
         .sidebar-clean .sidebar-link.active {
             background: linear-gradient(90deg, rgba(56, 189, 248, 0.15) 0%, rgba(56, 189, 248, 0.03) 100%) !important;
             color: #ffffff !important;
@@ -119,7 +114,6 @@
             border-color: rgba(56, 189, 248, 0.2);
         }
         
-        /* Barra de luz à esquerda do item ativo */
         .sidebar-clean .sidebar-link.active::before {
             content: '';
             position: absolute;
@@ -134,19 +128,16 @@
         }
 
         .sidebar-clean .sidebar-link.active .nav-icon {
-            /* O ícone ativo ganha a cor dele mesmo, mas com um brilho extra */
             color: var(--cor) !important;
             text-shadow: 0 0 8px var(--cor);
         }
 
-        /* Scrollbar */
         .sidebar-clean .sidebar-wrapper::-webkit-scrollbar { width: 4px; }
         .sidebar-clean .sidebar-wrapper::-webkit-scrollbar-thumb {
             background: rgba(255, 255, 255, 0.15);
             border-radius: 4px;
         }
 
-        /* Fundo do conteúdo */
         body {
             background-color: #f8fafc !important;
         }
@@ -202,7 +193,9 @@
         <aside class="app-sidebar sidebar-clean" data-bs-theme="dark">
             <div class="sidebar-brand">
                 <a href="{{ route('dashboard') }}" class="brand-link">
-                    <img src="{{ asset('template/assets/images/tuni.png') }}" alt="TANDASOFT" class="brand-image" />
+                    {{-- ✅ LOGO DINÂMICO --}}
+                    <img src="{{ logo_escola() }}" alt="Gestão Escolar" class="brand-image" />
+                    {{-- ✅ NOME FIXO --}}
                     <span class="brand-text">Gestão Escolar</span>
                 </a>
             </div>
@@ -389,6 +382,19 @@
                                    style="--cor:#a3e635">
                                     <i class="nav-icon bi bi-clock-history"></i>
                                     <p>Auditoria</p>
+                                </a>
+                            </li>
+                        @endif
+
+                        {{-- ✅ CONFIGURAÇÃO DO SISTEMA (só admin) --}}
+                        @if(Auth::user()->perfil === 'admin')
+                            <li class="nav-header">7. Sistema</li>
+                            <li class="nav-item">
+                                <a href="{{ route('configuracoes.edit') }}"
+                                   class="nav-link sidebar-link {{ request()->routeIs('configuracoes.*') ? 'active' : '' }}"
+                                   style="--cor:#e879f9">
+                                    <i class="nav-icon bi bi-gear-fill"></i>
+                                    <p>Configuração do Sistema</p>
                                 </a>
                             </li>
                         @endif

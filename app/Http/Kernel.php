@@ -30,6 +30,9 @@ class Kernel extends HttpKernel
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
             \App\Http\Middleware\VerifyCsrfToken::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
+            
+            // ✅ NOVO: Verifica a licença em todas as rotas do grupo 'web'
+            \App\Http\Middleware\VerificarLicenca::class,
         ],
 
         'api' => [
@@ -54,6 +57,6 @@ class Kernel extends HttpKernel
         'signed' => \App\Http\Middleware\ValidateSignature::class,
         'throttle' => \Illuminate\Routing\Middleware\ThrottleRequests::class,
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
-        'perfil' => \App\Http\Middleware\CheckPerfil::class,   // ← NOVO
+        'perfil' => \App\Http\Middleware\CheckPerfil::class,   // ← Já existente
     ];
 }

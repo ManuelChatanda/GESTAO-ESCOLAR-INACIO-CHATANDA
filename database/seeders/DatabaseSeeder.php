@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
             ClasseSeeder::class,        // ← precisa dos níveis
             DisciplinaSeeder::class,
             CursoSeeder::class,         // ← pode ser depois
+            ValorTaxaPorClasseSeeder::class,
         ]);
     }
 }

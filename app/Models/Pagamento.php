@@ -15,6 +15,9 @@ class Pagamento extends Model
         'data_pagamento',
         'metodo',
         'referencia',
+        'numero_recibo',
+        'hash_recibo',
+        'observacoes',
         'registado_por',
     ];
 

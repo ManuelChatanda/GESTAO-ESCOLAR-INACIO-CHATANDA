@@ -259,7 +259,40 @@ Route::middleware('auth')->group(function () {
             ->name('users.toggle');
     });
 
+    Route::get('configuracoes', [App\Http\Controllers\ConfiguracaoController::class, 'edit'])->name('configuracoes.edit');
+Route::put('configuracoes', [App\Http\Controllers\ConfiguracaoController::class, 'update'])->name('configuracoes.update');
+
 });
+
+// ==========================================
+// ROTA SECRETA DE RENOVAÇÃO DE LICENÇA
+// ==========================================
+Route::get('/renovar-licenca', function () {
+    return view('auth.renovar');
+})->name('renovar.form');
+
+Route::post('/renovar-licenca', function (\Illuminate\Http\Request $request) {
+    // ⚠️ O TEU EMAIL E CÓDIGO SECRETO AQUI (ALTERA ESTES DADOS)
+    $emailSecreto = 'dono@tandasoft.com'; 
+    $codigoSecreto = 'TC-MASTER-2026'; 
+
+    // 1. Validar as credenciais secretas
+    if ($request->email !== $emailSecreto || $request->codigo !== $codigoSecreto) {
+        return back()->withErrors(['codigo' => 'Email ou código secreto inválido.']);
+    }
+
+    // 2. Validar a nova data
+    $request->validate([
+        'nova_data' => 'required|date|after:today',
+    ]);
+
+    // 3. Atualizar a base de dados com a data escolhida
+    $config = \App\Models\Configuracao::first();
+    $config->data_expiracao = $request->nova_data;
+    $config->save();
+    
+    return redirect()->route('login')->with('sucesso', 'Sistema renovado com sucesso até ' . \Carbon\Carbon::parse($request->nova_data)->format('d/m/Y'));
+})->name('renovar.store');
 
 require __DIR__.'/auth.php';
 
