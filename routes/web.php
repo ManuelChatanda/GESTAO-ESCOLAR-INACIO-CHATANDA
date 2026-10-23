@@ -27,61 +27,63 @@ Route::get('/', function () {
 });
 
 Route::get('/dashboard', function (\App\Services\FinanceiroService $financeiro) {
+    // ==========================================
+    // CONTAGENS GERAIS (CARTÕES)
+    // ==========================================
     $totalAlunos = \App\Models\Aluno::count();
     $totalTurmas = \App\Models\Turma::count();
     $totalDisciplinas = \App\Models\Disciplina::count();
-    $totalCursos = \App\Models\Curso::count();
     $totalAnosLectivos = \App\Models\AnoLectivo::count();
-    $totalNiveisEnsino = \App\Models\NivelEnsino::count();
-    $totalClasses = \App\Models\Classe::count();
-    $totalUtilizadores = \App\Models\User::count();
+
+    // ==========================================
+    // GRÁFICO DE BARRAS: ALUNOS POR CLASSE
+    // ==========================================
+    $classes = \App\Models\Classe::orderBy('ordem')->get();
+    $graficoLabels = [];
+    $graficoData = [];
+
+    foreach ($classes as $classe) {
+        // Conta alunos ativos cujas turmas pertencem a esta classe
+        $count = \App\Models\Matricula::whereHas('turma', function ($query) use ($classe) {
+            $query->where('classe_id', $classe->id);
+        })->where('estado', 'ativa')->count();
+
+        $graficoLabels[] = $classe->nome;
+        $graficoData[] = $count;
+    }
+
+    // ==========================================
+    // GRÁFICO CIRCULAR: FINANCEIRO
+    // ==========================================
     $mensalidadesAbertas = $financeiro->dividasAbertas()
         ->withSum('pagamentos', 'valor_pago')
-        ->with(['matricula.aluno', 'matricula.turma'])
-        ->orderBy('data_vencimento')
-        ->get(['id', 'matricula_id', 'valor', 'data_vencimento']);
-    $mensalidadesComSaldo = $mensalidadesAbertas->filter(function ($mensalidade) {
+        ->get(['id', 'valor']);
+    
+    $totalMensalidadesValorPendenteCentimos = $mensalidadesAbertas->sum(function ($mensalidade) {
         $valorCentimos = (int) round((float) $mensalidade->valor * 100);
         $pagoCentimos = (int) round((float) ($mensalidade->pagamentos_sum_valor_pago ?? 0) * 100);
-
-        return $valorCentimos > $pagoCentimos;
-    });
-    $totalMensalidades = $mensalidadesComSaldo->count();
-    $totalMensalidadesValorPendenteCentimos = $mensalidadesComSaldo->sum(function ($mensalidade) {
-        $valorCentimos = (int) round((float) $mensalidade->valor * 100);
-        $pagoCentimos = (int) round((float) ($mensalidade->pagamentos_sum_valor_pago ?? 0) * 100);
-
         return max(0, $valorCentimos - $pagoCentimos);
     });
-    $totalMensalidadesAtrasadas = $mensalidadesComSaldo
-        ->filter(fn ($mensalidade) => $mensalidade->data_vencimento->lt(today()))
-        ->count();
-    $mensalidadesVencidasAlerta = $mensalidadesComSaldo
-        ->filter(fn ($mensalidade) => $mensalidade->data_vencimento->lt(today()))
-        ->take(5)
-        ->map(function ($mensalidade) {
-            $mensalidade->saldo_pendente_centimos = max(
-                0,
-                (int) round((float) $mensalidade->valor * 100)
-                    - (int) round((float) ($mensalidade->pagamentos_sum_valor_pago ?? 0) * 100)
-            );
 
-            return $mensalidade;
-        });
+    $valorTotalPagoCentimos = (int) round((float) \App\Models\Pagamento::sum('valor_pago') * 100);
 
+    // Calcular a percentagem paga para o centro do gráfico
+    $totalGlobal = $valorTotalPagoCentimos + $totalMensalidadesValorPendenteCentimos;
+    $percentagemPaga = $totalGlobal > 0 ? round(($valorTotalPagoCentimos / $totalGlobal) * 100) : 0;
+
+    // ==========================================
+    // RETORNO DA VIEW
+    // ==========================================
     return view('dashboard', compact(
         'totalAlunos',
         'totalTurmas',
         'totalDisciplinas',
-        'totalCursos',
         'totalAnosLectivos',
-        'totalNiveisEnsino',
-        'totalClasses',
-        'totalUtilizadores',
-        'totalMensalidades',
+        'graficoLabels',
+        'graficoData',
+        'valorTotalPagoCentimos',
         'totalMensalidadesValorPendenteCentimos',
-        'totalMensalidadesAtrasadas',
-        'mensalidadesVencidasAlerta'
+        'percentagemPaga'
     ));
 })->middleware(['auth', 'verified'])->name('dashboard');
 
@@ -180,7 +182,6 @@ Route::middleware('auth')->group(function () {
         Route::get('notas', [NotaController::class, 'index'])->name('notas.index');
         Route::post('notas', [NotaController::class, 'store'])->name('notas.store');
         
-        // ✅ NOVO: Rota para gerar o PDF da Mini-Pauta
         Route::get('notas/pdf', [NotaController::class, 'exportarPdf'])->name('notas.pdf');
     });
 
@@ -260,7 +261,7 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::get('configuracoes', [App\Http\Controllers\ConfiguracaoController::class, 'edit'])->name('configuracoes.edit');
-Route::put('configuracoes', [App\Http\Controllers\ConfiguracaoController::class, 'update'])->name('configuracoes.update');
+    Route::put('configuracoes', [App\Http\Controllers\ConfiguracaoController::class, 'update'])->name('configuracoes.update');
 
 });
 
@@ -272,21 +273,17 @@ Route::get('/renovar-licenca', function () {
 })->name('renovar.form');
 
 Route::post('/renovar-licenca', function (\Illuminate\Http\Request $request) {
-    // ⚠️ O TEU EMAIL E CÓDIGO SECRETO AQUI (ALTERA ESTES DADOS)
     $emailSecreto = 'dono@tandasoft.com'; 
     $codigoSecreto = 'TC-MASTER-2026'; 
 
-    // 1. Validar as credenciais secretas
     if ($request->email !== $emailSecreto || $request->codigo !== $codigoSecreto) {
         return back()->withErrors(['codigo' => 'Email ou código secreto inválido.']);
     }
 
-    // 2. Validar a nova data
     $request->validate([
         'nova_data' => 'required|date|after:today',
     ]);
 
-    // 3. Atualizar a base de dados com a data escolhida
     $config = \App\Models\Configuracao::first();
     $config->data_expiracao = $request->nova_data;
     $config->save();
@@ -295,4 +292,3 @@ Route::post('/renovar-licenca', function (\Illuminate\Http\Request $request) {
 })->name('renovar.store');
 
 require __DIR__.'/auth.php';
-

@@ -11,6 +11,7 @@ class Turma extends Model
 
     protected $fillable = [
         'nome',
+        'turno',        // ✅ ADICIONADO AQUI
         'classe_id',
         'curso_id',
         'ano_lectivo_id',

@@ -49,6 +49,20 @@
                                class="form-control" placeholder="Ex: 7ª A" required autofocus>
                     </div>
 
+                    {{-- ✅ TURNO (Apenas Manhã, Tarde e Noite) --}}
+                    <div class="col-md-6">
+                        <label class="form-label">Turno <span class="text-danger">*</span></label>
+                        <select name="turno" id="turno" class="form-select" required>
+                            <option value="" disabled {{ old('turno') ? '' : 'selected' }}>-- Selecione o turno --</option>
+                            <option value="Manhã" {{ old('turno') == 'Manhã' ? 'selected' : '' }}>Manhã</option>
+                            <option value="Tarde" {{ old('turno') == 'Tarde' ? 'selected' : '' }}>Tarde</option>
+                            <option value="Noite" {{ old('turno') == 'Noite' ? 'selected' : '' }}>Noite</option>
+                        </select>
+                        @error('turno')
+                            <div class="text-danger small mt-1">{{ $message }}</div>
+                        @enderror
+                    </div>
+
                     <div class="col-md-6">
                         <label class="form-label">Classe <span class="text-danger">*</span></label>
                         <select name="classe_id" id="classe_id" class="form-select" required>
@@ -148,7 +162,6 @@
                 const opt = classeSelect.options[classeSelect.selectedIndex];
                 const nivel = (opt.getAttribute('data-nivel') || '').toLowerCase();
 
-                // Mostrar se for "II Ciclo" ou contém "ii"
                 if (nivel.includes('ii ciclo') || nivel.includes('ii')) {
                     divCurso.style.display = 'block';
                 } else {
@@ -158,7 +171,7 @@
             }
 
             classeSelect.addEventListener('change', verificarNivel);
-            verificarNivel(); // Executar ao carregar
+            verificarNivel();
 
             function verificarCapacidadeDaSala() {
                 const sala = salaSelect.options[salaSelect.selectedIndex];

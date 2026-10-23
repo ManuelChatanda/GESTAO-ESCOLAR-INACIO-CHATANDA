@@ -17,11 +17,12 @@ class StoreTurmaRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'nome' => 'required|string|max:50',
-            'classe_id' => 'required|exists:classes,id',
-            'curso_id' => 'nullable|exists:cursos,id',
-            'ano_lectivo_id' => 'required|exists:ano_lectivos,id',
-            'sala_id' => ['nullable', 'integer', Rule::exists('salas', 'id')->where('ativo', true)],
+            'nome'              => 'required|string|max:50',
+            'turno'             => 'required|string|in:Manhã,Tarde,Noite', // ✅ APENAS 3 OPÇÕES
+            'classe_id'         => 'required|exists:classes,id',
+            'curso_id'          => 'nullable|exists:cursos,id',
+            'ano_lectivo_id'    => 'required|exists:ano_lectivos,id',
+            'sala_id'           => ['nullable', 'integer', Rule::exists('salas', 'id')->where('ativo', true)],
             'capacidade_maxima' => 'required|integer|min:1|max:100',
         ];
     }
@@ -43,6 +44,8 @@ class StoreTurmaRequest extends FormRequest
         return [
             'nome.required' => 'O nome da turma é obrigatório.',
             'nome.max' => 'O nome não pode ter mais de 50 caracteres.',
+            'turno.required' => 'Selecione o turno da turma.',
+            'turno.in' => 'O turno selecionado é inválido.',
             'classe_id.required' => 'Selecione a classe.',
             'classe_id.exists' => 'A classe selecionada não existe.',
             'curso_id.exists' => 'O curso selecionado não existe.',

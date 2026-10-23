@@ -44,6 +44,7 @@
                     <thead>
                         <tr>
                             <th>Turma</th>
+                            <th>Turno</th>
                             <th>Classe</th>
                             <th>Curso</th>
                             <th>Sala</th>
@@ -57,6 +58,24 @@
                         @forelse ($turmas as $turma)
                             <tr>
                                 <td><strong>{{ $turma->nome }}</strong></td>
+                                <td>
+                                    {{-- BADGE DO TURNO --}}
+                                    @if($turma->turno)
+                                        @php
+                                            $corTurno = match($turma->turno) {
+                                                'Manhã' => 'warning',
+                                                'Tarde' => 'info',
+                                                'Noite' => 'dark',
+                                                default => 'secondary',
+                                            };
+                                        @endphp
+                                        <span class="badge text-bg-{{ $corTurno }}">
+                                            <i class="bi bi-clock-fill"></i> {{ $turma->turno }}
+                                        </span>
+                                    @else
+                                        <span class="text-muted small">—</span>
+                                    @endif
+                                </td>
                                 <td>{{ $turma->classe->nome ?? '—' }}</td>
                                 <td>
                                     @if($turma->curso)
@@ -134,7 +153,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="8" class="text-center text-muted py-4">
+                                <td colspan="9" class="text-center text-muted py-4">
                                     Nenhuma turma criada ainda.
                                 </td>
                             </tr>

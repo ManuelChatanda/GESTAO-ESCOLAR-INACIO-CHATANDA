@@ -36,6 +36,20 @@
                                class="form-control" required>
                     </div>
 
+                    {{-- ✅ TURNO (Apenas Manhã, Tarde e Noite) --}}
+                    <div class="col-md-6">
+                        <label class="form-label">Turno <span class="text-danger">*</span></label>
+                        <select name="turno" id="turno" class="form-select" required>
+                            <option value="" disabled {{ old('turno', $turma->turno ?? '') ? '' : 'selected' }}>-- Selecione o turno --</option>
+                            <option value="Manhã" {{ old('turno', $turma->turno ?? '') == 'Manhã' ? 'selected' : '' }}>Manhã</option>
+                            <option value="Tarde" {{ old('turno', $turma->turno ?? '') == 'Tarde' ? 'selected' : '' }}>Tarde</option>
+                            <option value="Noite" {{ old('turno', $turma->turno ?? '') == 'Noite' ? 'selected' : '' }}>Noite</option>
+                        </select>
+                        @error('turno')
+                            <div class="text-danger small mt-1">{{ $message }}</div>
+                        @enderror
+                    </div>
+
                     <div class="col-md-6">
                         <label class="form-label">Classe <span class="text-danger">*</span></label>
                         <select name="classe_id" id="classe_id" class="form-select" required>

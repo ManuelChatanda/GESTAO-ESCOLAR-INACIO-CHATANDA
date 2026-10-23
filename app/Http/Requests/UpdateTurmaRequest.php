@@ -25,6 +25,7 @@ class UpdateTurmaRequest extends FormRequest
                     ->where('ano_lectivo_id', $this->ano_lectivo_id)
                     ->ignore($this->turma?->id),
             ],
+            'turno' => 'required|string|in:Manhã,Tarde,Noite', // ✅ APENAS 3 OPÇÕES
             'classe_id' => 'required|exists:classes,id',
             'curso_id' => 'nullable|exists:cursos,id',
             'ano_lectivo_id' => 'required|exists:ano_lectivos,id',
@@ -56,6 +57,8 @@ class UpdateTurmaRequest extends FormRequest
         return [
             'nome.required' => 'O nome da turma é obrigatório.',
             'nome.unique' => 'Já existe uma turma com este nome neste ano lectivo.',
+            'turno.required' => 'Selecione o turno da turma.',
+            'turno.in' => 'O turno selecionado é inválido.',
             'classe_id.required' => 'Selecione a classe.',
             'ano_lectivo_id.required' => 'Selecione o ano lectivo.',
             'sala_id.exists' => 'Selecione uma sala ativa.',
