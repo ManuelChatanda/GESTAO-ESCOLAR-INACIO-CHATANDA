@@ -14,7 +14,8 @@
         .header h4 { margin: 5px 0; font-size: 12px; font-weight: bold; }
         
         .brasao { text-align: center; margin-bottom: 5px; }
-        .brasao img { height: 70px; }
+        /* Ajuste para a imagem não distorcer e ficar bem visível */
+        .brasao img { height: 80px; width: auto; max-width: 100%; }
 
         /* Linha de Informações (Complexo, Disciplina, etc) */
         .info-linha { 
@@ -47,10 +48,31 @@
 </head>
 <body>
 
+    @php
+        // 1. Procura a imagem na pasta resources/img/REPU.jpg (que é a que tu criaste)
+        $imagemPath = resource_path('img/REPU.jpg');
+        
+        $imagemBase64 = null;
+        
+        // 2. Se o ficheiro existir, converte para Base64 (texto) para o domPDF não dar erro
+        if (file_exists($imagemPath)) {
+            $imagemBase64 = 'data:image/jpeg;base64,' . base64_encode(file_get_contents($imagemPath));
+        }
+    @endphp
+
     <div class="header">
         <div class="brasao">
-            <img src="{{ public_path('img/brasao.png') }}" alt="Brasão da República de Angola">
+            @if($imagemBase64)
+                <!-- 3. Mostra a imagem se ela foi encontrada e convertida -->
+                <img src="{{ $imagemBase64 }}" alt="Brasão da República de Angola">
+            @else
+                <!-- Se não encontrar, mostra um aviso vermelho para tu saberes -->
+                <p style="color:red; font-size:10px;">
+                    ERRO: Imagem não encontrada em: <b>{{ $imagemPath }}</b>
+                </p>
+            @endif
         </div>
+        <h2>REPÚBLICA DE ANGOLA</h2>
         <h2>MINISTÉRIO DA EDUCAÇÃO</h2>
         <h3>ENSINO GERAL</h3>
         <h4>MINI-PAUTA DE AVALIAÇÃO - REFORMA EDUCATIVA</h4>

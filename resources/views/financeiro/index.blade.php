@@ -8,7 +8,7 @@
             'deposito' => 'Depósito',
         ];
     @endphp
-    php
+    
 
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
         <div>

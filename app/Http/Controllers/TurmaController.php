@@ -24,16 +24,24 @@ class TurmaController extends Controller
     {
         $query = Turma::with(['classe', 'curso', 'anoLectivo', 'sala']);
 
+        // Só o professor vê as turmas onde lecciona.
+        // Filtra pela coluna da pivô (user_id), NÃO por users.id.
         if ($request->user()->isProfessor()) {
-            $query->whereHas('disciplinas', fn ($disciplinas) =>
-                $disciplinas->where('users.id', $request->user()->id)
-            );
+            $userId = $request->user()->id;
+
+            $query->whereHas('disciplinas', function ($q) use ($userId) {
+                $q->where('turma_disciplina_professor.user_id', $userId);
+            });
         }
 
+        // Pesquisa agrupada para não escapar ao filtro do professor
         if ($request->filled('pesquisa')) {
             $termo = $request->pesquisa;
-            $query->where('nome', 'like', "%{$termo}%")
-                ->orWhereHas('classe', fn ($q) => $q->where('nome', 'like', "%{$termo}%"));
+
+            $query->where(function ($q) use ($termo) {
+                $q->where('nome', 'like', "%{$termo}%")
+                  ->orWhereHas('classe', fn ($c) => $c->where('nome', 'like', "%{$termo}%"));
+            });
         }
 
         $turmas = $query->orderByDesc('id')->paginate(15);

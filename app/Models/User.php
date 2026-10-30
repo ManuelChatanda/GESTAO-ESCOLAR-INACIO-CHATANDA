@@ -30,18 +30,38 @@ class User extends Authenticatable
         'ativo' => 'boolean',
     ];
 
+    /**
+     * Turmas onde este utilizador leciona alguma disciplina.
+     * FK deste lado: user_id | FK do outro lado: turma_id
+     */
     public function turmas()
     {
-        return $this->belongsToMany(Turma::class, 'turma_disciplina_professor')
-                    ->withPivot('disciplina_id')
-                    ->withTimestamps();
+        return $this->belongsToMany(
+                Turma::class,
+                'turma_disciplina_professor',
+                'user_id',      // FK da pivô que aponta para users
+                'turma_id'      // FK da pivô que aponta para turmas
+            )
+            ->withPivot('disciplina_id')
+            ->withTimestamps()
+            ->distinct();
     }
 
+    /**
+     * Disciplinas que este utilizador leciona (em qualquer turma).
+     * FK deste lado: user_id | FK do outro lado: disciplina_id
+     */
     public function disciplinas()
     {
-        return $this->belongsToMany(Disciplina::class, 'turma_disciplina_professor')
-                    ->withPivot('turma_id')
-                    ->withTimestamps();
+        return $this->belongsToMany(
+                Disciplina::class,
+                'turma_disciplina_professor',
+                'user_id',        // FK da pivô que aponta para users
+                'disciplina_id'   // FK da pivô que aponta para disciplinas
+            )
+            ->withPivot('turma_id')
+            ->withTimestamps()
+            ->distinct();
     }
 
     public function isAdmin(): bool

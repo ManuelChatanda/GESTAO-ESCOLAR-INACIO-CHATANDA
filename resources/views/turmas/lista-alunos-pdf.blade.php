@@ -17,6 +17,7 @@
     <p class="subtitulo">
         Turma: {{ $turma->nome }} |
         Sala: {{ $turma->sala->codigo ?? '—' }} |
+        
         Classe: {{ $turma->classe->nome ?? '—' }} |
         Ano letivo: {{ $turma->anoLectivo->designacao ?? '—' }} |
         Total: {{ $matriculas->count() }}

@@ -354,6 +354,12 @@ class FinanceiroController extends Controller
             'metodo' => ['required', Rule::in(self::METODOS_PAGAMENTO)],
             'referencia' => ['nullable', 'string', 'max:255'],
         ]);
+
+
+
+
+
+        
         $dados['registado_por'] = $request->user()->id;
         Despesa::create($dados);
 

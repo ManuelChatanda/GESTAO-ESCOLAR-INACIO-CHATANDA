@@ -3,6 +3,7 @@
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
     <title>Gestão Escolar</title>
+    <link rel="icon" type="image/png" href="{{ logo_escola() }}">
 
     <script>
       (() => {
@@ -21,6 +22,7 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#0f172a" />
 
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/source-sans-3@5.0.12/index.css" crossorigin="anonymous" media="print" onload="this.media = 'all'" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/overlayscrollbars@2.11.0/styles/overlayscrollbars.min.css" crossorigin="anonymous" />
@@ -28,16 +30,21 @@
     <link rel="stylesheet" href="{{ asset('template/assets/css/adminlte.css') }}" />
 
     <style>
-        /* ====== SIDEBAR PREMIUM ====== */
+        /* ✅ Fundo liso, sem halo azul */
+        body {
+            background-color: #f8fafc !important;
+        }
+
+        /* ═══════ SIDEBAR PREMIUM ═══════ */
         .sidebar-clean {
             background: #0f172a !important;
-            border-right: 1px solid rgba(255, 255, 255, 0.1) !important;
+            border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
             box-shadow: 4px 0 24px rgba(0, 0, 0, 0.2);
         }
 
         .sidebar-clean .brand-link {
             padding: 1.5rem;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
             display: flex;
             align-items: center;
             gap: .8rem;
@@ -63,6 +70,16 @@
             letter-spacing: 1.5px;
             text-transform: uppercase;
             padding: 1.5rem 1.5rem .5rem !important;
+            position: relative;
+        }
+        .sidebar-clean .nav-header:not(:first-child)::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 1.5rem;
+            right: 1.5rem;
+            height: 1px;
+            background: rgba(255, 255, 255, 0.06);
         }
 
         .sidebar-clean .sidebar-link {
@@ -88,30 +105,32 @@
             color: #ffffff !important;
         }
 
+        /* ✅ #1 — Ícones com cor suave permanente (0.55) em repouso */
         .sidebar-clean .sidebar-link .nav-icon {
             font-size: 1.2rem;
             width: 28px;
             margin-right: 12px;
             text-align: center;
             color: var(--cor, #94a3b8);
-            transition: all 0.3s ease;
+            opacity: 0.55;
+            transition: opacity 0.25s ease, transform 0.25s ease, text-shadow 0.25s ease;
         }
 
         .sidebar-clean .sidebar-link:hover {
-            background: rgba(255, 255, 255, 0.08) !important;
-            border-color: rgba(255, 255, 255, 0.15);
+            background: rgba(255, 255, 255, 0.06) !important;
+            border-color: rgba(255, 255, 255, 0.10);
             transform: translateX(4px);
         }
         .sidebar-clean .sidebar-link:hover .nav-icon {
-            transform: scale(1.15);
-            text-shadow: 0 0 10px var(--cor);
+            opacity: 1;
+            transform: scale(1.1);
         }
 
         .sidebar-clean .sidebar-link.active {
-            background: linear-gradient(90deg, rgba(56, 189, 248, 0.15) 0%, rgba(56, 189, 248, 0.03) 100%) !important;
+            background: linear-gradient(90deg, rgba(56, 189, 248, 0.12) 0%, rgba(56, 189, 248, 0.02) 100%) !important;
             color: #ffffff !important;
             font-weight: 700;
-            border-color: rgba(56, 189, 248, 0.2);
+            border-color: rgba(56, 189, 248, 0.18);
         }
         
         .sidebar-clean .sidebar-link.active::before {
@@ -124,22 +143,116 @@
             width: 4px;
             border-radius: 0 4px 4px 0;
             background: #38bdf8;
-            box-shadow: 0 0 12px #38bdf8;
+            box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
         }
 
         .sidebar-clean .sidebar-link.active .nav-icon {
-            color: var(--cor) !important;
-            text-shadow: 0 0 8px var(--cor);
+            opacity: 1;
+            text-shadow: 0 0 6px var(--cor);
         }
 
+        .sidebar-clean .sidebar-wrapper { -webkit-overflow-scrolling: touch; }
         .sidebar-clean .sidebar-wrapper::-webkit-scrollbar { width: 4px; }
         .sidebar-clean .sidebar-wrapper::-webkit-scrollbar-thumb {
             background: rgba(255, 255, 255, 0.15);
             border-radius: 4px;
         }
 
-        body {
-            background-color: #f8fafc !important;
+        .app-main > .app-content {
+            padding-top: 1.5rem;
+        }
+
+        .header-divider {
+            color: #cbd5e1;
+            font-weight: 300;
+            margin: 0 12px;
+        }
+        .header-context {
+            color: #64748b;
+            font-size: .85rem;
+            font-weight: 500;
+            letter-spacing: .3px;
+        }
+
+        .sidebar-toggle-btn {
+            border-radius: 8px;
+            transition: background 0.2s ease;
+        }
+        .sidebar-toggle-btn:hover {
+            background: #f1f5f9;
+        }
+
+        .user-menu .nav-link { transition: color 0.2s ease; }
+        .user-menu .nav-link:hover { color: #38bdf8 !important; }
+
+        .user-menu .dropdown-menu {
+            border: 1px solid #e2e8f0 !important;
+        }
+        .user-menu .user-header i {
+            font-size: 3rem;
+        }
+        .user-menu .user-footer .btn-perfil {
+            color: #475569;
+            border-color: #e2e8f0;
+            transition: all 0.2s ease;
+            background: #fff;
+        }
+        .user-menu .user-footer .btn-perfil:hover {
+            background: #f8fafc;
+            border-color: #cbd5e1;
+            color: #0f172a;
+        }
+        .user-menu .user-footer .btn-sair {
+            transition: all 0.2s ease;
+        }
+        .user-menu .user-footer .btn-sair:hover {
+            background: #fee2e2;
+        }
+
+        .footer-premium {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+            padding: 1rem 1.5rem;
+        }
+        .footer-premium .footer-brand {
+            display: flex;
+            align-items: center;
+            gap: .6rem;
+        }
+        .footer-premium .footer-brand img {
+            height: 20px;
+            width: auto;
+            object-fit: contain;
+            opacity: .7;
+        }
+        .footer-premium .footer-brand-text {
+            font-weight: 700;
+            font-size: .85rem;
+            color: #475569;
+            line-height: 1.2;
+        }
+        .footer-premium .footer-brand-sub {
+            font-size: .7rem;
+            color: #94a3b8;
+            font-weight: 500;
+        }
+        .footer-premium .footer-meta {
+            text-align: right;
+            font-size: .75rem;
+            color: #94a3b8;
+            line-height: 1.4;
+        }
+        .footer-premium .footer-meta strong {
+            color: #475569;
+        }
+
+        @media print {
+            .app-sidebar, .app-header, .app-footer { display: none !important; }
+            .app-main { margin-left: 0 !important; padding: 0 !important; }
+            .app-content { padding: 0 !important; }
         }
     </style>
 </head>
@@ -149,11 +262,15 @@
         {{-- HEADER --}}
         <nav class="app-header navbar navbar-expand bg-white shadow-sm border-bottom">
             <div class="container-fluid">
-                <ul class="navbar-nav">
+                <ul class="navbar-nav align-items-center">
                     <li class="nav-item">
-                        <a class="nav-link text-dark" data-lte-toggle="sidebar" href="#" role="button" aria-label="Abrir/fechar menu">
+                        <a class="nav-link text-dark sidebar-toggle-btn px-2" data-lte-toggle="sidebar" href="#" role="button" aria-label="Abrir/fechar menu">
                             <i class="bi bi-list fs-5"></i>
                         </a>
+                    </li>
+                    <li class="nav-item d-none d-md-block">
+                        <span class="header-divider">|</span>
+                        <span class="header-context">Sistema de Gestão Escolar</span>
                     </li>
                 </ul>
 
@@ -165,19 +282,19 @@
                         </a>
                         <ul class="dropdown-menu dropdown-menu-lg dropdown-menu-end shadow border-0 mt-2" style="border-radius: 12px;">
                             <li class="user-header bg-primary" style="border-radius: 12px 12px 0 0;">
-                                <i class="bi bi-person-circle" style="font-size: 4rem;"></i>
+                                <i class="bi bi-person-circle"></i>
                                 <p>
                                     {{ Auth::user()->name }}
                                     <small>{{ ucfirst(Auth::user()->perfil ?? 'utilizador') }}</small>
                                 </p>
                             </li>
                             <li class="user-footer p-3 d-flex justify-content-between">
-                                <a href="{{ route('profile.edit') }}" class="btn btn-light border">
+                                <a href="{{ route('profile.edit') }}" class="btn btn-sm btn-perfil border">
                                     <i class="bi bi-person me-1"></i> Perfil
                                 </a>
                                 <form method="POST" action="{{ route('logout') }}">
                                     @csrf
-                                    <button type="submit" class="btn btn-danger">
+                                    <button type="submit" class="btn btn-sm btn-sair border-0 text-danger bg-transparent">
                                         <i class="bi bi-box-arrow-right me-1"></i> Sair
                                     </button>
                                 </form>
@@ -193,9 +310,7 @@
         <aside class="app-sidebar sidebar-clean" data-bs-theme="dark">
             <div class="sidebar-brand">
                 <a href="{{ route('dashboard') }}" class="brand-link">
-                    {{-- ✅ LOGO DINÂMICO --}}
-                    <img src="{{ logo_escola() }}" alt="Gestão Escolar" class="brand-image" />
-                    {{-- ✅ NOME FIXO --}}
+                    <img src="{{ logo_escola() }}" alt="Gestão Escolar" class="brand-image" onerror="this.style.display='none'" />
                     <span class="brand-text">Gestão Escolar</span>
                 </a>
             </div>
@@ -207,13 +322,25 @@
                         data-accordion="false"
                         id="navigation">
 
+                        @if(Auth::user()->perfil === 'admin')
+                            <li class="nav-header">Sistema</li>
+                            <li class="nav-item">
+                                <a href="{{ route('configuracoes.edit') }}"
+                                   class="nav-link sidebar-link {{ request()->routeIs('configuracoes.*') ? 'active' : '' }}"
+                                   style="--cor:#e879f9">
+                                    <i class="nav-icon bi bi-gear-fill"></i>
+                                    <p>Configuração do Sistema</p>
+                                </a>
+                            </li>
+                        @endif
+
                         <li class="nav-header">Início</li>
                         <li class="nav-item">
                             <a href="{{ route('dashboard') }}"
                                class="nav-link sidebar-link {{ request()->routeIs('dashboard') ? 'active' : '' }}"
                                style="--cor:#38bdf8">
                                 <i class="nav-icon bi bi-speedometer2"></i>
-                                <p>Dashboard</p>
+                                <p>Início</p>
                             </a>
                         </li>
 
@@ -386,19 +513,6 @@
                             </li>
                         @endif
 
-                        {{-- ✅ CONFIGURAÇÃO DO SISTEMA (só admin) --}}
-                        @if(Auth::user()->perfil === 'admin')
-                            <li class="nav-header">7. Sistema</li>
-                            <li class="nav-item">
-                                <a href="{{ route('configuracoes.edit') }}"
-                                   class="nav-link sidebar-link {{ request()->routeIs('configuracoes.*') ? 'active' : '' }}"
-                                   style="--cor:#e879f9">
-                                    <i class="nav-icon bi bi-gear-fill"></i>
-                                    <p>Configuração do Sistema</p>
-                                </a>
-                            </li>
-                        @endif
-
                     </ul>
                 </nav>
             </div>
@@ -407,18 +521,6 @@
 
         {{-- APP MAIN --}}
         <main class="app-main">
-            <div class="app-content-header">
-                <div class="container-fluid">
-                    <div class="row">
-                        <div class="col-sm-6">
-                            <h1 class="mb-0 fs-3 fw-bold text-dark">
-                                @yield('page_title', 'Dashboard')
-                            </h1>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
             <div class="app-content">
                 <div class="container-fluid">
                     {{ $slot }}
@@ -429,11 +531,19 @@
 
         {{-- FOOTER --}}
         <footer class="app-footer bg-white border-top">
-            <div class="float-end d-none d-sm-inline text-muted">Sistema de Gestão Escolar</div>
-            <strong class="text-muted">
-                Copyright &copy; {{ date('Y') }} - Gestão Escolar.
-            </strong>
-            <span class="text-muted">Todos os direitos reservados.</span>
+            <div class="footer-premium">
+                <div class="footer-brand">
+                    <img src="{{ logo_escola() }}" alt="" onerror="this.style.display='none'">
+                    <div>
+                        <div class="footer-brand-text">Gestão Escolar</div>
+                        <div class="footer-brand-sub">Sistema Integrado de Gestão</div>
+                    </div>
+                </div>
+                <div class="footer-meta">
+                    <div><strong>© {{ date('Y') }}</strong> · Todos os direitos reservados</div>
+                    <div>Versão 1.0</div>
+                </div>
+            </div>
         </footer>
         {{-- /FOOTER --}}
 

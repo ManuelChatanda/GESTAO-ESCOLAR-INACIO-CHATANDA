@@ -27,9 +27,10 @@ class NotaController extends Controller
         $utilizador = $request->user();
         $turmasQuery = Turma::with(['classe.nivelEnsino', 'anoLectivo'])->orderBy('nome');
 
+        // ✅ CORRIGIDO: filtra pela coluna da pivô, não por users.id
         if ($utilizador->isProfessor()) {
             $turmasQuery->whereHas('disciplinas', function ($query) use ($utilizador) {
-                $query->where('users.id', $utilizador->id);
+                $query->where('turma_disciplina_professor.user_id', $utilizador->id);
             });
         }
 
@@ -324,9 +325,10 @@ class NotaController extends Controller
     {
         $query = Turma::query();
 
+        // ✅ CORRIGIDO: filtra pela coluna da pivô, não por users.id
         if ($request->user()->isProfessor()) {
             $query->whereHas('disciplinas', function ($disciplinas) use ($request) {
-                $disciplinas->where('users.id', $request->user()->id);
+                $disciplinas->where('turma_disciplina_professor.user_id', $request->user()->id);
             });
         } elseif (! $request->user()->isDirecao()) {
             abort(403);
