@@ -7,15 +7,18 @@ use App\Http\Requests\UpdateTurmaRequest;
 use App\Models\AnoLectivo;
 use App\Models\Classe;
 use App\Models\Curso;
+use App\Models\Matricula;
 use App\Models\Sala;
 use App\Models\Turma;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpWord\IOFactory;
 use PhpOffice\PhpWord\PhpWord;
+use PhpOffice\PhpWord\SimpleType\Jc;
 
 class TurmaController extends Controller
 {
@@ -149,18 +152,26 @@ class TurmaController extends Controller
         return response()->streamDownload(function () use ($turma, $matriculas) {
             $saida = fopen('php://output', 'w');
             fwrite($saida, "\xEF\xBB\xBF");
-            fputcsv($saida, ['Nº Matrícula', 'Nome do Aluno', 'Turma', 'Sala', 'Classe', 'Ano Letivo', 'Data da Matrícula'], ';');
+            foreach ([
+                ...array_map(fn ($texto) => [$texto], $this->cabecalhoInstitucionalListaAlunos()),
+                [''],
+                ['LISTA DA TURMA'],
+                ...$this->informacoesListaAlunos($turma),
+                [''],
+                $this->cabecalhoListaAlunos(),
+            ] as $linha) {
+                fputcsv($saida, array_map(fn ($valor) => $this->textoSeguroCsv((string) $valor), $linha), ';');
+            }
 
-            foreach ($matriculas as $matricula) {
-                fputcsv($saida, [
-                    $matricula->aluno->numero_matricula,
-                    $this->textoSeguroCsv($matricula->aluno->nome_completo),
-                    $turma->nome,
-                    $turma->sala?->codigo,
-                    $turma->classe?->nome,
-                    $turma->anoLectivo?->designacao,
-                    $matricula->data_matricula?->format('d/m/Y'),
-                ], ';');
+            foreach ($matriculas as $indice => $matricula) {
+                fputcsv($saida, array_map(
+                    fn ($valor) => $this->textoSeguroCsv((string) $valor),
+                    $this->linhaAlunoLista($matricula, $indice + 1)
+                ), ';');
+            }
+
+            if ($matriculas->isEmpty()) {
+                fputcsv($saida, ['Não há alunos com matrícula ativa nesta turma.'], ';');
             }
 
             fclose($saida);
@@ -177,28 +188,56 @@ class TurmaController extends Controller
         $planilha = new Spreadsheet();
         $folha = $planilha->getActiveSheet();
         $folha->setTitle('Lista de alunos');
-        $folha->fromArray([
-            ['Lista de alunos'],
-            ['Turma', $turma->nome],
-            ['Sala', $turma->sala?->codigo ?? '—'],
-            ['Classe', $turma->classe?->nome ?? '—'],
-            ['Ano letivo', $turma->anoLectivo?->designacao ?? '—'],
-            ['Total de alunos', $matriculas->count()],
-            [],
-            ['Nº Matrícula', 'Nome do aluno', 'Data da matrícula'],
-        ], null, 'A1');
-        $folha->getStyle('A1')->getFont()->setBold(true)->setSize(16);
-        $folha->getStyle('A8:C8')->getFont()->setBold(true);
-        $folha->getStyle('A8:C8')->getFill()->setFillType('solid')->getStartColor()->setARGB('FFE8EEE8');
-        $folha->getColumnDimension('A')->setWidth(22);
-        $folha->getColumnDimension('B')->setWidth(42);
-        $folha->getColumnDimension('C')->setWidth(22);
+        foreach ($this->cabecalhoInstitucionalListaAlunos() as $indice => $texto) {
+            $linha = $indice + 1;
+            $folha->mergeCells('B'.$linha.':F'.$linha);
+            $folha->setCellValue('B'.$linha, $texto);
+        }
+        $folha->getStyle('B1:F4')->getFont()->setBold(true);
+        $folha->getStyle('B1:F4')->getAlignment()->setHorizontal('center');
+        $folha->getRowDimension(1)->setRowHeight(48);
+
+        $brasao = new Drawing();
+        $brasao->setPath(resource_path('img/REPU.jpg'));
+        $brasao->setHeight(55);
+        $brasao->setCoordinates('A1');
+        $brasao->setWorksheet($folha);
+
+        foreach ($this->informacoesListaAlunos($turma) as $indice => [$rotulo, $valor]) {
+            $linha = $indice + 7;
+            $folha->setCellValue('A'.$linha, $rotulo);
+            $folha->setCellValueExplicit('B'.$linha, $valor, DataType::TYPE_STRING);
+            $folha->getStyle('A'.$linha)->getFont()->setBold(true);
+        }
+
+        $linhaTitulo = 8 + count($this->informacoesListaAlunos($turma));
+        $linhaCabecalho = $linhaTitulo + 1;
+        $folha->mergeCells('A'.$linhaTitulo.':F'.$linhaTitulo);
+        $folha->setCellValue('A'.$linhaTitulo, 'LISTA DA TURMA');
+        $folha->getStyle('A'.$linhaTitulo)->getFont()->setBold(true)->setSize(16);
+        $folha->getStyle('A'.$linhaTitulo)->getAlignment()->setHorizontal('center');
+        $folha->fromArray($this->cabecalhoListaAlunos(), null, 'A'.$linhaCabecalho);
+        $folha->getStyle('A'.$linhaCabecalho.':F'.$linhaCabecalho)->getFont()->setBold(true);
+        $folha->getStyle('A'.$linhaCabecalho.':F'.$linhaCabecalho)->getFill()->setFillType('solid')->getStartColor()->setARGB('FFE8EEE8');
+        $folha->getStyle('A'.$linhaCabecalho.':F'.$linhaCabecalho)->getAlignment()->setHorizontal('center');
+        $ultimaLinha = $linhaCabecalho + max(1, $matriculas->count());
+        $folha->getStyle('A'.$linhaCabecalho.':F'.$ultimaLinha)->getBorders()->getAllBorders()->setBorderStyle('thin');
+        foreach (['A' => 8, 'B' => 42, 'C' => 10, 'D' => 10, 'E' => 22, 'F' => 24] as $coluna => $largura) {
+            $folha->getColumnDimension($coluna)->setWidth($largura);
+        }
 
         foreach ($matriculas as $indice => $matricula) {
-            $linha = $indice + 9;
-            $folha->setCellValueExplicit('A'.$linha, $this->textoSeguroCsv($matricula->aluno->numero_matricula), DataType::TYPE_STRING);
-            $folha->setCellValueExplicit('B'.$linha, $this->textoSeguroCsv($matricula->aluno->nome_completo), DataType::TYPE_STRING);
-            $folha->setCellValueExplicit('C'.$linha, $matricula->data_matricula?->format('d/m/Y') ?? '', DataType::TYPE_STRING);
+            $linha = $linhaCabecalho + $indice + 1;
+            foreach ($this->linhaAlunoLista($matricula, $indice + 1) as $coluna => $valor) {
+                $celula = chr(ord('A') + $coluna).$linha;
+                $folha->setCellValueExplicit($celula, $this->textoSeguroCsv((string) $valor), DataType::TYPE_STRING);
+            }
+        }
+
+        if ($matriculas->isEmpty()) {
+            $linhaVazia = $linhaCabecalho + 1;
+            $folha->mergeCells('A'.$linhaVazia.':F'.$linhaVazia);
+            $folha->setCellValue('A'.$linhaVazia, 'Não há alunos com matrícula ativa nesta turma.');
         }
 
         $escritor = new Xlsx($planilha);
@@ -217,27 +256,41 @@ class TurmaController extends Controller
         $matriculas = $this->matriculasAtivas($turma);
         $documento = new PhpWord();
         $secao = $documento->addSection();
-        $secao->addText(config('app.name'), ['size' => 10, 'color' => '526052']);
-        $secao->addTitle('Lista de alunos', 1);
-        $secao->addText('Turma: '.$turma->nome.'    Classe: '.($turma->classe?->nome ?? '—'));
-        $secao->addText('Sala: '.($turma->sala?->codigo ?? '—'));
-        $secao->addText('Ano letivo: '.($turma->anoLectivo?->designacao ?? '—').'    Total: '.$matriculas->count());
+        $secao->addImage(resource_path('img/REPU.jpg'), [
+            'width' => 60,
+            'alignment' => Jc::CENTER,
+        ]);
+        foreach ($this->cabecalhoInstitucionalListaAlunos() as $texto) {
+            $secao->addText($texto, ['bold' => true, 'size' => 10], ['alignment' => Jc::CENTER]);
+        }
+        $secao->addTextBreak();
+        $secao->addText('LISTA DA TURMA', ['bold' => true, 'size' => 16, 'underline' => 'single'], ['alignment' => Jc::CENTER]);
+        foreach ($this->informacoesListaAlunos($turma) as [$rotulo, $valor]) {
+            $secao->addText($rotulo.': '.$valor, ['bold' => true]);
+        }
 
         $tabela = $secao->addTable([
             'borderSize' => 6,
-            'borderColor' => 'AEB8AE',
+            'borderColor' => '000000',
             'cellMargin' => 80,
         ]);
         $tabela->addRow();
-        foreach (['Nº Matrícula', 'Nome do aluno', 'Data da matrícula'] as $cabecalho) {
-            $tabela->addCell(3000, ['bgColor' => 'E8EEE8'])->addText($cabecalho, ['bold' => true]);
+        $larguras = [700, 3500, 800, 700, 1700, 1600];
+        foreach ($this->cabecalhoListaAlunos() as $indice => $cabecalho) {
+            $tabela->addCell($larguras[$indice], ['bgColor' => 'E8EEE8'])->addText($cabecalho, ['bold' => true]);
         }
 
-        foreach ($matriculas as $matricula) {
+        if ($matriculas->isEmpty()) {
             $tabela->addRow();
-            $tabela->addCell(3000)->addText($matricula->aluno->numero_matricula);
-            $tabela->addCell(5000)->addText($matricula->aluno->nome_completo);
-            $tabela->addCell(3000)->addText($matricula->data_matricula?->format('d/m/Y') ?? '');
+            $tabela->addCell(array_sum($larguras), ['gridSpan' => count($larguras)])
+                ->addText('Não há alunos com matrícula ativa nesta turma.');
+        } else {
+            foreach ($matriculas as $indice => $matricula) {
+                $tabela->addRow();
+                foreach ($this->linhaAlunoLista($matricula, $indice + 1) as $coluna => $valor) {
+                    $tabela->addCell($larguras[$coluna])->addText((string) $valor);
+                }
+            }
         }
 
         $caminhoTemporario = tempnam(sys_get_temp_dir(), 'lista-alunos-');
@@ -255,8 +308,21 @@ class TurmaController extends Controller
         $this->autorizarLeituraTurma($request, $turma);
         $turma->load(['classe', 'anoLectivo', 'sala']);
         $matriculas = $this->matriculasAtivas($turma);
+        $dadosTurma = array_column($this->informacoesListaAlunos($turma), 1, 0);
+        $cabecalhoInstitucional = $this->cabecalhoInstitucionalListaAlunos();
+        $cabecalho = $this->cabecalhoListaAlunos();
+        $linhas = $matriculas->map(
+            fn ($matricula, $indice) => $this->linhaAlunoLista($matricula, $indice + 1)
+        );
 
-        return Pdf::loadView('turmas.lista-alunos-pdf', compact('turma', 'matriculas'))
+        return Pdf::loadView('turmas.lista-alunos-pdf', compact(
+            'turma',
+            'matriculas',
+            'dadosTurma',
+            'cabecalhoInstitucional',
+            'cabecalho',
+            'linhas'
+        ))
             ->setPaper('a4', 'portrait')
             ->download('lista-alunos-turma-'.$turma->id.'.pdf');
     }
@@ -310,6 +376,46 @@ class TurmaController extends Controller
             ->get()
             ->sortBy(fn ($matricula) => mb_strtolower($matricula->aluno->nome_completo))
             ->values();
+    }
+
+    private function cabecalhoListaAlunos(): array
+    {
+        return ['Nº', 'NOME DO ALUNO', 'IDADE', 'SEXO', 'DATA DE NASCIMENTO', 'CONTACTOS'];
+    }
+
+    private function cabecalhoInstitucionalListaAlunos(): array
+    {
+        return [
+            'REPÚBLICA DE ANGOLA',
+            'GOVERNO PROVINCIAL DE LUANDA',
+            'COMISSÃO ADMINISTRATIVA DA CIDADE DE LUANDA',
+            'DIRECÇÃO MUNICIPAL DA EDUCAÇÃO DE LUANDA',
+        ];
+    }
+
+    private function informacoesListaAlunos(Turma $turma): array
+    {
+        return [
+            ['CLASSE', $turma->classe?->nome ?? '—'],
+            ['SALA', $turma->sala?->codigo ?? '—'],
+            ['TURMA', $turma->nome],
+            ['PERÍODO', $turma->turno ?? '—'],
+            ['ANO LECTIVO', $turma->anoLectivo?->designacao ?? '—'],
+        ];
+    }
+
+    private function linhaAlunoLista(Matricula $matricula, int $numero): array
+    {
+        $aluno = $matricula->aluno;
+
+        return [
+            $numero,
+            $aluno->nome_completo,
+            $aluno->data_nascimento?->age ?? '—',
+            $aluno->sexo ? strtoupper(substr($aluno->sexo, 0, 1)) : '—',
+            $aluno->data_nascimento?->format('d/m/Y') ?? '—',
+            $aluno->contacto_encarregado ?? '—',
+        ];
     }
 
     private function textoSeguroCsv(?string $valor): string

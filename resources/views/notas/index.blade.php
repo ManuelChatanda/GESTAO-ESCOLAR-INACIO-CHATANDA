@@ -158,6 +158,9 @@
                     </div>
                 @endif
                 @if ($matriculas->isNotEmpty())
+                    @php($classeCorNota = fn ($valor) => $criterios['maximo'] === 20 && $valor !== null
+                        ? ((float) $valor < 10 ? 'nota-negativa' : 'nota-positiva')
+                        : '')
                     <form id="form-notas" method="POST" action="{{ route('notas.store') }}">
                         @csrf
                         <input type="hidden" name="turma_id" value="{{ $turmaSelecionada->id }}">
@@ -249,7 +252,7 @@
                                                         form="form-notas"
                                                         type="number"
                                                         name="notas[{{ $matricula->id }}][{{ $campo }}]"
-                                                        class="form-control form-control-sm nota-input"
+                                                        class="form-control form-control-sm nota-input {{ $classeCorNota(old("notas.{$matricula->id}.{$campo}", $nota?->$campo)) }}"
                                                         min="{{ $criterios['minimo'] }}" max="{{ $criterios['maximo'] }}" step="0.01"
                                                         value="{{ old("notas.{$matricula->id}.{$campo}", $nota?->$campo) }}"
                                                         aria-label="{{ $rotulo }} de {{ $matricula->aluno->nome_completo }}"
@@ -259,14 +262,14 @@
                                             @endforeach
                                             <td>
                                                 @if ($nota?->media_final !== null)
-                                                    <strong>{{ number_format((float) $nota->media_final, 0, ',', '.') }}</strong>
+                                                    <strong class="{{ $classeCorNota($nota->media_final) }}">{{ number_format((float) $nota->media_final, 0, ',', '.') }}</strong>
                                                 @else
                                                     <span class="text-muted">—</span>
                                                 @endif
                                             </td>
                                             <td>
                                                 @if ($nota?->classificacao_qualitativa)
-                                                    {{ \App\Services\CalculadoraNotas::CLASSIFICACOES_QUALITATIVAS[$nota->classificacao_qualitativa] }}
+                                                    {{ \App\Services\CalculadoraNotas::nomeClassificacao($nota->classificacao_qualitativa) }}
                                                 @else
                                                     <span class="text-muted">—</span>
                                                 @endif
@@ -337,7 +340,33 @@
         </div>
     @endif
 
+    <style>
+        .nota-negativa {
+            color: #d32f2f !important;
+            font-weight: 700;
+        }
+
+        .nota-positiva {
+            color: #1565c0 !important;
+            font-weight: 700;
+        }
+    </style>
+
     <script>
+        const notaMaxima = @json($criterios['maximo'] ?? null);
+        const actualizarCorNota = (campo) => {
+            if (notaMaxima !== 20) return;
+
+            const valor = Number(campo.value);
+            campo.classList.toggle('nota-negativa', campo.value !== '' && valor < 10);
+            campo.classList.toggle('nota-positiva', campo.value !== '' && valor >= 10);
+        };
+
+        document.querySelectorAll('.nota-input').forEach((campo) => {
+            actualizarCorNota(campo);
+            campo.addEventListener('input', () => actualizarCorNota(campo));
+        });
+
         const turmaSelect = document.getElementById('turma_id');
         turmaSelect?.addEventListener('change', () => {
             const url = new URL(window.location.href);

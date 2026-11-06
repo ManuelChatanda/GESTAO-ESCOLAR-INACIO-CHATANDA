@@ -58,7 +58,13 @@ class MatriculaService
         string $dataVencimento
     ): array {
         $tipos = match ($aluno->tipo_aluno) {
-            'novo' => ['matricula_novo', 'inscricao'],
+            'novo' => [
+                'matricula_novo',
+                'inscricao',
+                'cartao_estudante',
+                'transporte',
+                'uniforme',
+            ],
             'transferido' => ['matricula_transferido'],
             'antigo', 'concluinte' => ['renovacao'],
             default => [],
@@ -141,6 +147,9 @@ class MatriculaService
             'matricula_novo' => 'Taxa de Matrícula',
             'matricula_transferido' => 'Taxa de Matrícula (Transferido)',
             'inscricao' => 'Taxa de Inscrição',
+            'cartao_estudante' => 'Cartão de estudante',
+            'transporte' => 'Transporte',
+            'uniforme' => 'Uniforme',
             'renovacao' => 'Taxa de Confirmação/Renovação',
             default => ucfirst(str_replace('_', ' ', $tipo)),
         };

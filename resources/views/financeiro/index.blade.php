@@ -10,37 +10,81 @@
     @endphp
     
 
-    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+    <div class="finance-heading">
         <div>
-            <h2 class="fs-4 mb-1">Gestão Financeira</h2>
+            <p class="directory-eyebrow"><i class="bi bi-cash-coin"></i> Cobranças e pagamentos</p>
+            <h1>Gestão Financeira</h1>
             <p class="text-muted mb-0">Cobranças, recebimentos, despesas e controlo de caixa em kwanzas.</p>
         </div>
-        
-        {{-- FILTRO DE MÊS/ANO/TIPO --}}
-        <form method="GET" action="{{ route('financeiro.index') }}" class="d-flex gap-2 align-items-end">
-            <div>
-                <label class="form-label small mb-0 text-muted">Mês</label>
-                <select name="mes" class="form-select">
+    </div>
+
+    <section class="card finance-filter-card mb-4" aria-labelledby="finance-filters-title">
+        <div class="card-body">
+            <div class="directory-filter-title">
+                <div>
+                    <h2 id="finance-filters-title"><i class="bi bi-funnel"></i> Localizar cobranças</h2>
+                    <p>Pesquise pelo aluno e limite os resultados a uma turma, período ou tipo.</p>
+                </div>
+                @if (request()->hasAny(['pesquisa', 'turma_id', 'estado_divida']) || request('tipo'))
+                    <a href="{{ route('financeiro.index', ['mes' => $mes, 'ano' => $ano]) }}" class="btn btn-sm btn-outline-secondary">
+                        <i class="bi bi-x-circle"></i> Limpar filtros
+                    </a>
+                @endif
+            </div>
+            <form method="GET" action="{{ route('financeiro.index') }}" class="row g-3">
+                <div class="col-12 col-md-6 col-xl-3">
+                    <label class="form-label" for="finance-pesquisa">Aluno</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-search"></i></span>
+                        <input id="finance-pesquisa" type="search" name="pesquisa" value="{{ request('pesquisa') }}"
+                               class="form-control" placeholder="Nome, matrícula ou BI">
+                    </div>
+                </div>
+                <div class="col-6 col-md-3 col-xl-2">
+                    <label class="form-label" for="finance-turma">Turma</label>
+                    <select id="finance-turma" name="turma_id" class="form-select">
+                        <option value="">Todas</option>
+                        @foreach ($turmas as $turma)
+                            <option value="{{ $turma->id }}" @selected(request('turma_id') == $turma->id)>
+                                {{ $turma->nome }} — {{ $turma->classe->nome ?? '' }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-6 col-md-3 col-xl-2">
+                    <label class="form-label" for="finance-estado">Dívidas</label>
+                    <select id="finance-estado" name="estado_divida" class="form-select">
+                        <option value="abertas" @selected(request('estado_divida', 'abertas') === 'abertas')>Todas em aberto</option>
+                        <option value="vencidas" @selected(request('estado_divida') === 'vencidas')>Vencidas</option>
+                        <option value="por_vencer" @selected(request('estado_divida') === 'por_vencer')>Por vencer</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-3 col-xl-1">
+                    <label class="form-label" for="finance-mes">Mês</label>
+                    <select id="finance-mes" name="mes" class="form-select">
                     @foreach ($meses as $numero => $nome)
                         <option value="{{ $numero }}" @selected($mes === $numero)>{{ $nome }}</option>
                     @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="form-label small mb-0 text-muted">Ano</label>
-                <input type="number" name="ano" class="form-control" value="{{ $ano }}" min="2000" max="2100">
-            </div>
-            <div>
-                <label class="form-label small mb-0 text-muted">Filtrar por</label>
-                <select name="tipo" class="form-select">
-                    <option value="">Tudo (Propinas + Taxas)</option>
-                    <option value="propina" @selected(request('tipo') == 'propina')>💰 Apenas Propinas</option>
-                    <option value="taxa" @selected(request('tipo') == 'taxa')>🎓 Apenas Taxas</option>
-                </select>
-            </div>
-            <button class="btn btn-outline-primary" type="submit">Consultar</button>
-        </form>
-    </div>
+                    </select>
+                </div>
+                <div class="col-6 col-md-3 col-xl-2">
+                    <label class="form-label" for="finance-ano">Ano</label>
+                    <input id="finance-ano" type="number" name="ano" class="form-control" value="{{ $ano }}" min="2000" max="2100">
+                </div>
+                <div class="col-6 col-md-3 col-xl-2">
+                    <label class="form-label" for="finance-tipo">Tipo de cobrança</label>
+                    <select id="finance-tipo" name="tipo" class="form-select">
+                        <option value="">Propinas e taxas</option>
+                        <option value="propina" @selected(request('tipo') === 'propina')>Propinas</option>
+                        <option value="taxa" @selected(request('tipo') === 'taxa')>Taxas</option>
+                    </select>
+                </div>
+                <div class="col-12 d-flex flex-wrap gap-2">
+                    <button class="btn btn-primary" type="submit"><i class="bi bi-search"></i> Aplicar filtros</button>
+                </div>
+            </form>
+        </div>
+    </section>
 
     @if (session('sucesso'))
         <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -168,12 +212,15 @@
     </div>
 
     <div class="card mb-4">
-        <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
             <strong>Mensalidades de {{ $meses[$mes] }} {{ $ano }}</strong>
-            <span class="small text-muted">Escolha “Registar recebimento” na linha do aluno.</span>
+            <span class="small text-muted">
+                {{ $mensalidades->total() }} cobrança(s)
+                <span class="d-none d-md-inline">· deslize a tabela para ver todas as colunas.</span>
+            </span>
         </div>
         <div class="table-responsive">
-            <table class="table table-striped table-hover align-middle mb-0">
+            <table class="table table-striped table-hover align-middle mb-0 finance-data-table">
                 <thead>
                     <tr>
                         <th>Aluno</th><th>Turma</th><th>Referência</th><th>Vencimento</th><th>Valor</th>
@@ -190,7 +237,9 @@
                         @endphp
                         <tr>
                             <td>
-                                <strong>{{ $mensalidade->matricula->aluno->nome_completo }}</strong>
+                                <a class="finance-student-link" href="{{ route('financeiro.alunos.extrato', $mensalidade->matricula->aluno) }}">
+                                    {{ $mensalidade->matricula->aluno->nome_completo }}
+                                </a>
                                 <div class="small text-muted">{{ $mensalidade->matricula->aluno->numero_matricula }}</div>
                             </td>
                             <td>{{ $mensalidade->matricula->turma->nome ?? '—' }}</td>
@@ -214,46 +263,25 @@
                             </td>
                             <td>
                                 @if ($saldo > 0 && $estado !== 'isento')
-                                    <details>
-                                    <summary class="btn btn-sm btn-outline-primary">Registar recebimento</summary>
-                                        <form method="POST" action="{{ route('financeiro.pagamentos.store', $mensalidade) }}"
-                                              class="mt-2 p-2 border rounded" style="min-width:230px">
-                                            @csrf
-                                        <label class="form-label small" for="valor_pago_{{ $mensalidade->id }}">
-                                            Valor recebido (máximo {{ $formatarAOA($saldo) }})
-                                        </label>
-                                        <input class="form-control form-control-sm mb-2" type="number" name="valor_pago"
-                                               id="valor_pago_{{ $mensalidade->id }}"
-                                               min="0.01" max="{{ number_format($saldo / 100, 2, '.', '') }}"
-                                               step="0.01" required>
-                                        <label class="form-label small" for="data_pagamento_{{ $mensalidade->id }}">Data do recebimento</label>
-                                        <input class="form-control form-control-sm mb-2" type="date" name="data_pagamento"
-                                               id="data_pagamento_{{ $mensalidade->id }}"
-                                               value="{{ today()->format('Y-m-d') }}" max="{{ today()->format('Y-m-d') }}" required>
-                                        <label class="form-label small" for="metodo_{{ $mensalidade->id }}">Forma de pagamento</label>
-                                        <select class="form-select form-select-sm mb-2" id="metodo_{{ $mensalidade->id }}"
-                                                name="metodo" required>
-                                            <option value="">Escolha uma forma</option>
-                                            @foreach ($metodosPagamento as $metodo)
-                                                <option value="{{ $metodo }}">{{ $rotulosMetodos[$metodo] }}</option>
-                                            @endforeach
-                                        </select>
-                                        <label class="form-label small" for="referencia_{{ $mensalidade->id }}">
-                                            Referência ou comprovativo (opcional)
-                                        </label>
-                                        <input class="form-control form-control-sm mb-2" name="referencia"
-                                               id="referencia_{{ $mensalidade->id }}"
-                                               placeholder="Referência/comprovativo" maxlength="255">
-                                        <button class="btn btn-sm btn-success w-100" type="submit">Guardar recebimento</button>
-                                    </form>
-                                </details>
+                                    <details class="finance-payment-details">
+                                        <summary class="btn btn-sm btn-outline-primary">Registar recebimento</summary>
+                                        @include('financeiro.partials.payment-form', ['mensalidade' => $mensalidade, 'saldo' => $saldo])
+                                    </details>
                                 @else
                                     <span class="text-muted">—</span>
                                 @endif
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="9" class="text-center text-muted py-4">Nenhuma cobrança encontrada para este mês.</td></tr>
+                        <tr>
+                            <td colspan="9">
+                                <div class="directory-empty-state">
+                                    <span><i class="bi bi-search"></i></span>
+                                    <strong>Nenhuma cobrança encontrada para {{ $meses[$mes] }} {{ $ano }}.</strong>
+                                    <p>Experimente alterar o aluno, a turma, o mês ou o tipo de cobrança.</p>
+                                </div>
+                            </td>
+                        </tr>
                     @endforelse
                 </tbody>
             </table>
@@ -265,15 +293,16 @@
     <section id="dividas" class="mb-4">
     <div class="card mb-4">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <strong>2. Alunos com saldo por pagar — todos os períodos</strong>
+            <strong>2. Dívidas — todos os períodos</strong>
             <span class="badge text-bg-danger">{{ $quantidadeEmAberto }} cobrança(s)</span>
         </div>
         <div class="table-responsive">
-            <table class="table table-striped table-hover align-middle mb-0">
+            <p class="table-scroll-hint mb-0"><i class="bi bi-arrow-left-right"></i> Em ecrãs pequenos, deslize para consultar todas as colunas.</p>
+            <table class="table table-striped table-hover align-middle mb-0 finance-data-table">
                 <thead>
                     <tr>
                         <th>Aluno</th><th>Turma</th><th>Referência</th><th>Vencimento</th>
-                        <th>Valor cobrado</th><th>Total pago</th><th>Saldo em dívida</th><th>Estado</th>
+                        <th>Valor cobrado</th><th>Total pago</th><th>Saldo em dívida</th><th>Estado</th><th>Acções</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -285,7 +314,9 @@
                         @endphp
                         <tr>
                             <td>
-                                <strong>{{ $divida->matricula->aluno->nome_completo }}</strong>
+                                <a class="finance-student-link" href="{{ route('financeiro.alunos.extrato', $divida->matricula->aluno) }}">
+                                    {{ $divida->matricula->aluno->nome_completo }}
+                                </a>
                                 <div class="small text-muted">{{ $divida->matricula->aluno->numero_matricula }}</div>
                             </td>
                             <td>{{ $divida->matricula->turma->nome ?? '—' }}</td>
@@ -303,11 +334,29 @@
                                     <span class="badge text-bg-warning">Por pagar</span>
                                 @endif
                             </td>
+                            <td>
+                                <details class="finance-payment-details">
+                                    <summary class="btn btn-sm btn-outline-primary">Registar pagamento</summary>
+                                    @include('financeiro.partials.payment-form', ['mensalidade' => $divida, 'saldo' => $saldoDivida])
+                                </details>
+                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="text-center text-success py-4">
-                                <i class="bi bi-check-circle"></i> Não há mensalidades com saldo em dívida.
+                            <td colspan="9">
+                                <div class="directory-empty-state">
+                                    <span><i class="bi bi-check-circle"></i></span>
+                                    <strong>
+                                        @if (request('estado_divida') === 'vencidas')
+                                            Não há cobranças vencidas com estes filtros.
+                                        @elseif (request('estado_divida') === 'por_vencer')
+                                            Não há dívidas por vencer com estes filtros.
+                                        @else
+                                            Não há cobranças com saldo em dívida para estes filtros.
+                                        @endif
+                                    </strong>
+                                    <p>As cobranças correspondentes aparecerão aqui quando existirem.</p>
+                                </div>
                             </td>
                         </tr>
                     @endforelse

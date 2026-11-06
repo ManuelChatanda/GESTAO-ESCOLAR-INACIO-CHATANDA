@@ -37,10 +37,11 @@
                     </div>
 
                     <div class="col-md-3">
-                        <label class="form-label">Ordem <span class="text-danger">*</span></label>
+                        <label class="form-label">Ordem da classe <span class="text-danger">*</span></label>
                         <input type="number" name="ordem"
                                value="{{ old('ordem', $classe->ordem) }}"
                                class="form-control" min="1" max="20" required>
+                        <div class="form-text">Use a numeração sequencial: 1.ª Classe = 1, 2.ª = 2, 7.ª = 7. O sistema usa esta ordem para localizar a classe seguinte.</div>
                     </div>
 
                     <div class="col-md-3">

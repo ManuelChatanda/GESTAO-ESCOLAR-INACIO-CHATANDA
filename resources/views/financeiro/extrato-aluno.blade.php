@@ -81,9 +81,15 @@
         </div>
 
         <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <h3 class="fs-6 mb-0">Cobranças e pagamentos</h3>
-                <span class="small text-body-secondary">{{ $mensalidades->count() }} cobrança(s)</span>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="small text-body-secondary">{{ $mensalidades->count() }} cobrança(s)</span>
+                    <a href="{{ route('financeiro.alunos.recibo-geral', [$aluno, 'ano_lectivo_id' => $anoSelecionado->id]) }}"
+                       class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Recibo geral
+                    </a>
+                </div>
             </div>
             @if ($mensalidades->isEmpty())
                 <div class="card-body text-center text-body-secondary py-5">

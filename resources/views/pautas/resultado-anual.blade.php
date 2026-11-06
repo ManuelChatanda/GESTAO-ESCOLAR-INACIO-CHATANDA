@@ -1,9 +1,9 @@
 <x-app-layout>
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
         <div>
-            <p class="text-body-secondary small mb-1">Pauta Final · Direção</p>
+            <p class="text-body-secondary small mb-1">Pauta Final · Resultado automático</p>
             <h2 class="fs-4 mb-1">Resultado anual dos alunos</h2>
-            <p class="text-body-secondary mb-0">Consolidação das disciplinas e registo da decisão final da escola.</p>
+            <p class="text-body-secondary mb-0">Veja quantas disciplinas atingiram o mínimo, confira as avaliações e entenda a proposta de cada aluno.</p>
         </div>
         <a href="{{ route('pautas.index', $turmaSelecionada ? ['turma_id' => $turmaSelecionada->id] : []) }}"
            class="btn btn-outline-secondary">
@@ -14,7 +14,6 @@
     @if (session('sucesso'))
         <div class="alert alert-success">{{ session('sucesso') }}</div>
     @endif
-
     @if ($errors->any())
         <div class="alert alert-danger">
             @foreach ($errors->all() as $erro)
@@ -48,134 +47,147 @@
     </div>
 
     @if ($turmaSelecionada)
+        @php
+            $totais = $resultadosAlunos->countBy(fn ($aluno) => $aluno['resultado']['resultado']);
+        @endphp
         <div class="alert alert-info">
-            A situação por disciplina é calculada com os critérios já configurados. A decisão de transitar, repetir
-            ou concluir é registada pela direção/administração e não é aplicada automaticamente pelo sistema.
+            O sistema calcula propostas para a turma toda. A pauta só fica confirmada depois de a Direcção fechar os três
+            trimestres de todas as disciplinas e confirmar em lote os casos calculáveis. Os casos pendentes continuam por
+            resolver e não podem ser renovados. Confirme os critérios oficiais antes de validar resultados.
+        </div>
+        <div class="alert alert-light border">
+            <strong>Como ler esta tabela:</strong>
+            “Disciplinas que atingiram o mínimo” e “Disciplinas abaixo do mínimo” são <strong>contagens de disciplinas</strong>,
+            não são as notas do aluno. Por exemplo, “8 disciplinas atingiram o mínimo” quer dizer que o mínimo configurado
+            foi alcançado em 8 disciplinas. Abra “Ver avaliações” para consultar os valores/classificações dos três trimestres
+            em cada disciplina. “Pendente” significa que falta informação ou configuração; “Proposta” ainda não é confirmação
+            da Direcção.
         </div>
 
-        @if ($disciplinas->isEmpty())
-            <div class="alert alert-warning">Não há disciplinas curriculares associadas a esta turma.</div>
-        @elseif ($resultadosAlunos->isEmpty())
-            <div class="alert alert-warning">Não há matrículas ativas nesta turma e ano letivo.</div>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <span class="badge text-bg-success">Alunos com resultado “Transita”: {{ $totais->get('transita', 0) }}</span>
+            <span class="badge text-bg-danger">Alunos com resultado “Repete”: {{ $totais->get('repete', 0) }}</span>
+            <span class="badge text-bg-primary">Alunos com resultado “Conclui”: {{ $totais->get('conclui', 0) }}</span>
+            <span class="badge text-bg-warning">Alunos com resultado pendente: {{ $totais->get('pendente', 0) }}</span>
+        </div>
+        @if ($pautasFechadas)
+            <form method="POST" action="{{ route('pautas.resultado-anual.confirmar') }}" class="mb-3"
+                  onsubmit="return confirm('Confirmar em lote todos os resultados calculáveis desta turma? Os casos pendentes continuarão sem confirmação.');">
+                @csrf
+                <input type="hidden" name="turma_id" value="{{ $turmaSelecionada->id }}">
+                <button type="submit" class="btn btn-success">
+                    <i class="bi bi-check2-all me-1" aria-hidden="true"></i>
+                    Confirmar resultados calculáveis em lote
+                </button>
+            </form>
         @else
-            <div class="card">
-                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <h3 class="fs-6 mb-0">{{ $turmaSelecionada->nome }} · {{ $turmaSelecionada->classe->nome }}</h3>
-                    <span class="text-body-secondary small">
-                        {{ $turmaSelecionada->anoLectivo->designacao }} · {{ $resultadosAlunos->count() }} aluno(s)
-                    </span>
-                </div>
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
-                        <thead>
-                            <tr>
-                                <th>Aluno</th>
-                                <th>Consolidação</th>
-                                <th>Decisão final</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($resultadosAlunos as $resultadoAluno)
-                                @php
-                                    $matricula = $resultadoAluno['matricula'];
-                                    $resultadoGuardado = $matricula->resultadoAnual;
-                                @endphp
-                                <tr>
-                                    <td>
-                                        <strong>{{ $matricula->aluno->nome_completo }}</strong>
-                                        <div class="small text-body-secondary">{{ $matricula->aluno->numero_matricula }}</div>
-                                    </td>
-                                    <td>
-                                        @if ($criterios['qualitativo'])
-                                            <span class="badge text-bg-success">{{ $resultadoAluno['completas'] }} completas</span>
-                                            @if ($resultadoAluno['pendentes'] > 0)
-                                                <span class="badge text-bg-warning">{{ $resultadoAluno['pendentes'] }} pendente(s)</span>
-                                            @endif
-                                        @else
-                                            <span class="badge text-bg-success">{{ $resultadoAluno['aprovadas'] }} dentro do critério</span>
-                                            @if ($resultadoAluno['abaixo_do_criterio'] > 0)
-                                                <span class="badge text-bg-danger">{{ $resultadoAluno['abaixo_do_criterio'] }} abaixo</span>
-                                            @endif
-                                            @if ($resultadoAluno['pendentes'] > 0)
-                                                <span class="badge text-bg-warning">{{ $resultadoAluno['pendentes'] }} pendente(s)</span>
-                                            @endif
-                                        @endif
-                                        <details class="small mt-2">
-                                            <summary class="link-primary">Ver disciplinas</summary>
-                                            <ul class="list-unstyled mb-0 mt-2">
-                                                @foreach ($resultadoAluno['detalhes'] as $detalhe)
-                                                    <li class="d-flex flex-wrap justify-content-between gap-2 border-bottom py-1">
-                                                        <span>{{ $detalhe['disciplina'] }}</span>
-                                                        <span>
-                                                            @if ($detalhe['media_anual'] !== null)
-                                                                Média {{ number_format((float) $detalhe['media_anual'], 0, ',', '.') }} ·
-                                                            @elseif ($criterios['qualitativo'])
-                                                                {{ implode(' / ', $detalhe['classificacoes']) }} ·
-                                                            @endif
-                                                            {{ ucfirst($detalhe['situacao']) }}
-                                                        </span>
-                                                    </li>
-                                                @endforeach
-                                            </ul>
-                                        </details>
-                                    </td>
-                                    <td class="annual-decision-cell">
-                                        <form method="POST" action="{{ route('pautas.resultado-anual.guardar', $matricula) }}"
-                                              class="row g-2 align-items-end">
-                                            @csrf
-                                            @method('PATCH')
-                                            <div class="col-12 col-lg-4">
-                                                <label class="form-label small" for="resultado-{{ $matricula->id }}">Resultado</label>
-                                                <select id="resultado-{{ $matricula->id }}" name="resultado" class="form-select form-select-sm" required>
-                                                    @foreach ([
-                                                        'pendente' => 'Pendente',
-                                                        'transita' => 'Transita',
-                                                        'repete' => 'Repete',
-                                                        'conclui' => 'Conclui',
-                                                    ] as $valor => $rotulo)
-                                                        <option value="{{ $valor }}" @selected(($resultadoGuardado?->resultado ?? 'pendente') === $valor)>
-                                                            {{ $rotulo }}
-                                                        </option>
-                                                    @endforeach
-                                                </select>
-                                            </div>
-                                            <div class="col-12 col-lg-4">
-                                                <label class="form-label small" for="classe-{{ $matricula->id }}">Classe seguinte</label>
-                                                <select id="classe-{{ $matricula->id }}" name="classe_seguinte_id" class="form-select form-select-sm">
-                                                    <option value="">Não se aplica</option>
-                                                    @foreach ($classes as $classe)
-                                                        <option value="{{ $classe->id }}" @selected($resultadoGuardado?->classe_seguinte_id === $classe->id)>
-                                                            {{ $classe->nome }} · {{ $classe->nivelEnsino->nome ?? 'Nível' }}
-                                                        </option>
-                                                    @endforeach
-                                                </select>
-                                            </div>
-                                            <div class="col-12 col-lg-4">
-                                                <label class="form-label small" for="observacao-{{ $matricula->id }}">Observação</label>
-                                                <input id="observacao-{{ $matricula->id }}" type="text" name="observacao"
-                                                       class="form-control form-control-sm" maxlength="500"
-                                                       value="{{ $resultadoGuardado?->observacao }}" placeholder="Opcional">
-                                            </div>
-                                            <div class="col-12 d-flex justify-content-between align-items-center gap-2">
-                                                @if ($resultadoGuardado?->decidido_em)
-                                                    <span class="small text-body-secondary">
-                                                        Registado em {{ $resultadoGuardado->decidido_em->format('d/m/Y H:i') }}
-                                                    </span>
-                                                @else
-                                                    <span class="small text-body-secondary">Ainda sem decisão</span>
-                                                @endif
-                                                <button type="submit" class="btn btn-sm btn-outline-primary">
-                                                    <i class="bi bi-check2 me-1" aria-hidden="true"></i> Guardar decisão
-                                                </button>
-                                            </div>
-                                        </form>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
+            <div class="alert alert-warning">
+                Para confirmar a pauta anual, a Direcção deve primeiro fechar os três períodos de todas as disciplinas
+                desta turma na área de lançamento de notas.
             </div>
         @endif
+
+        <div class="card">
+            <div class="card-header">
+                <strong>{{ $turmaSelecionada->nome }} · {{ $turmaSelecionada->classe->nome }}</strong>
+                <span class="text-body-secondary small">
+                    {{ $turmaSelecionada->anoLectivo->designacao }} · {{ $resultadosAlunos->count() }} aluno(s)
+                </span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Aluno</th>
+                            <th>Disciplinas que atingiram o mínimo</th>
+                            <th>Disciplinas abaixo do mínimo</th>
+                            <th>Resultado</th>
+                            <th>Classe para o próximo ano</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($resultadosAlunos as $aluno)
+                            @php
+                                $resultado = $aluno['resultado'];
+                                $rotulos = [
+                                    'pendente' => 'Pendente de revisão',
+                                    'transita' => 'Transita',
+                                    'repete' => 'Repete',
+                                    'conclui' => 'Conclui',
+                                ];
+                                $cores = [
+                                    'pendente' => 'text-bg-warning',
+                                    'transita' => 'text-bg-success',
+                                    'repete' => 'text-bg-danger',
+                                    'conclui' => 'text-bg-primary',
+                                ];
+                            @endphp
+                            <tr>
+                                <td>
+                                    <strong>{{ $aluno['matricula']->aluno->nome_completo }}</strong>
+                                    <div class="small text-body-secondary">{{ $aluno['matricula']->aluno->numero_matricula }}</div>
+                                </td>
+                                <td>{{ $aluno['aprovadas'] }} disciplina(s)</td>
+                                <td>{{ $aluno['abaixo_do_criterio'] }} disciplina(s)</td>
+                                <td>
+                                    @if ($resultado['confirmado'] ?? false)
+                                        <span class="badge text-bg-success">Confirmado pela Direcção</span>
+                                    @elseif ($resultado['resultado'] === 'pendente')
+                                        <span class="badge text-bg-warning">Faltam dados/revisão</span>
+                                    @else
+                                        <span class="badge text-bg-secondary">Proposta automática — não confirmada</span>
+                                    @endif
+                                    <span class="badge {{ $cores[$resultado['resultado']] }}">{{ $rotulos[$resultado['resultado']] }}</span>
+                                    @if (filled($resultado['motivo'] ?? null))
+                                        <div class="small text-body-secondary mt-1">{{ $resultado['motivo'] }}</div>
+                                    @endif
+                                </td>
+                                <td>{{ $resultado['classe_destino'] ?? '—' }}</td>
+                            </tr>
+                            <tr>
+                                <td colspan="5" class="pt-0">
+                                    <details>
+                                        <summary class="text-primary" style="cursor: pointer">Ver avaliações por disciplina</summary>
+                                        <div class="table-responsive mt-2">
+                                            <table class="table table-sm table-bordered mb-2">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Disciplina</th>
+                                                        <th>1.º Trimestre</th>
+                                                        <th>2.º Trimestre</th>
+                                                        <th>3.º Trimestre</th>
+                                                        <th>Resumo</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach ($aluno['detalhes'] as $detalhe)
+                                                        <tr>
+                                                            <td>{{ $detalhe['disciplina'] }}</td>
+                                                            @foreach ($detalhe['valores_trimestrais'] as $valor)
+                                                                <td>{{ $valor ?? 'Sem avaliação' }}</td>
+                                                            @endforeach
+                                                            <td>
+                                                                @if ($detalhe['media_referencia'] !== null)
+                                                                    Média de referência: {{ number_format((float) $detalhe['media_referencia'], 0, ',', '.') }}.
+                                                                @endif
+                                                                {{ $detalhe['situacao'] }}
+                                                            </td>
+                                                        </tr>
+                                                    @endforeach
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </details>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5" class="text-center text-body-secondary">Não há matrículas ativas nesta turma.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
     @endif
 </x-app-layout>

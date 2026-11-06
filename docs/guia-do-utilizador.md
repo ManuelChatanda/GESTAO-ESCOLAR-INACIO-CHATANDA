@@ -12,14 +12,34 @@ O sistema centraliza cadastros escolares, turmas, matrículas, salas, avaliaçõ
 
 O cadastro pessoal do aluno é independente das matrículas anuais. O estudante mantém um único cadastro e pode ter uma matrícula em cada ano letivo.
 
+### Resumo rápido: ordem para preencher o sistema
+
+Use esta sequência na primeira configuração. Os detalhes e as regras de cada módulo estão nas secções seguintes.
+
+| Ordem | O que preencher | Onde / quem |
+|---|---|---|
+| 1 | Identificação da escola, contactos e logótipo. | **Configurações da Escola** — admin |
+| 2 | Ano letivo e datas; níveis de ensino; classes; cursos e disciplinas. Deixe ativo o ano usado nas matrículas. | **Preparar ano letivo** — admin/direção |
+| 3 | Valores das taxas por classe e ano, antes das matrículas novas. | **Valores das Taxas** — admin/direção |
+| 4 | Contas individuais para direção, secretaria e professores; confirme o perfil e o estado de cada conta. | **Utilizadores** — admin |
+| 5 | Salas e capacidade; turmas com classe, ano, curso, capacidade e sala, se aplicável. | **Salas** e **Turmas** — admin/direção |
+| 6 | Disciplinas e professores atribuídos a cada turma; depois, dias, horas e salas das aulas. | **Gerir Disciplinas** e **Horários** — admin/direção |
+| 7 | Dados pessoais dos alunos e documentos; em seguida, matrícula de cada aluno numa turma do ano ativo. | **Alunos** e **Matrículas** — admin/direção/secretaria |
+| 8 | Cobranças, pagamentos e recibos; registe também as despesas da escola. | **Financeiro** — admin/direção/secretaria |
+| 9 | Em cada período, lançar notas e registar a chamada por turma, disciplina e data. | **Mini-Pauta** e **Chamada / Assiduidade** — conforme o perfil |
+| 10 | Rever e fechar pautas; emitir a pauta final; direção confirma resultados anuais calculáveis antes das renovações. | **Pautas** e **Resultados Anuais** — direção/admin |
+| 11 | Acompanhar alertas e relatórios e manter backups configurados e guardados fora do computador da aplicação. | **Alertas**, **Relatórios** e procedimento de backup |
+
+Antes de avançar de uma etapa, confira os registos e corrija duplicados ou dados incompletos. Faça primeiro um teste com dados fictícios e valide os critérios académicos e financeiros com a direção da escola.
+
 ## 2. Perfis e responsabilidades
 
 | Perfil | Principais permissões |
 |---|---|
-| Admin | Gestão de utilizadores, configurações, turmas, matrículas, notas, financeiro, auditoria e resultados anuais. |
-| Direção | Configuração académica, salas, turmas, atribuição de disciplinas/professores, pautas, fechamento de pautas, decisão anual e auditoria. |
-| Secretaria | Cadastro e consulta de alunos, matrículas, transferências, financeiro, recibos, extratos e pauta final em PDF. |
-| Professor | Consulta das turmas e disciplinas atribuídas e lançamento de notas nas disciplinas sob sua responsabilidade. |
+| Admin | Gestão de utilizadores, configurações, turmas, horários, matrículas, documentos dos alunos, notas, financeiro, alertas, auditoria e resultados anuais. |
+| Direção | Configuração académica, salas, turmas, horários, atribuição de disciplinas/professores, pautas, relatórios financeiros, alertas, fechamento de pautas, resultados anuais e auditoria. |
+| Secretaria | Cadastro e consulta de alunos, documentos, matrículas, transferências, financeiro, relatórios, alertas, recibos, extratos e pauta final em PDF. |
+| Professor | Consulta das turmas, horários e disciplinas atribuídas; lançamento de notas e registo/consulta da assiduidade nas disciplinas sob sua responsabilidade. |
 
 As opções disponíveis variam conforme o perfil. As contas devem ser individuais; não compartilhe a conta de administrador.
 
@@ -83,7 +103,9 @@ Administração ou direção acessa **2. Organizar turmas → Turmas**.
 5. Guarde a turma.
 6. Abra a turma, escolha **Gerir Disciplinas** e associe disciplinas e professores ativos.
 
-A sala é associada à turma. Esta versão não inclui horários nem detecta conflitos de uso simultâneo da mesma sala.
+A sala pode ficar associada à turma e também ser escolhida em cada aula no módulo **Horários**. Administração ou direção adiciona aulas semanais por turma, disciplina, professor, sala, dia e intervalo. O sistema impede sobreposição de horário para a mesma turma, professor ou sala. Professores podem consultar os próprios horários.
+
+Configure as disciplinas e atribuições de professores antes de criar os horários; só é permitido agendar uma disciplina com um professor atribuído à turma.
 
 ## 4. Cadastro, matrícula e transferência
 
@@ -107,18 +129,21 @@ O cadastro pessoal é feito uma vez. Registe apenas os dados necessários confor
 
 O sistema verifica a capacidade no servidor e impede ultrapassar o limite da turma.
 
+Na matrícula de um aluno do tipo **Novo**, o sistema emite as taxas configuradas para matrícula, inscrição, cartão de estudante, transporte e uniforme, além da primeira propina. Configure os valores por classe e ano lectivo em **Valores das Taxas**; itens sem valor positivo configurado não são cobrados. Para alunos antigos, a renovação mantém a cobrança de renovação e a primeira propina, sem as taxas de cartão, transporte ou uniforme.
+
 ### 4.3 Renovar a matrícula
 
 A renovação parte da ficha do aluno e não cria outro cadastro pessoal.
 
 1. Abra **Alunos** e consulte a ficha do estudante.
 2. Na área da matrícula, escolha **Renovar matrícula**.
-3. Se a direção registou **Transita** ou **Repete**, o sistema limita a escolha à classe indicada e sugere uma turma com vaga.
-4. Se o resultado estiver **Pendente** ou não tiver sido registado, a tela avisa que a escolha manual deve ser confirmada com a direção.
-5. Se o resultado for **Conclui**, a renovação é bloqueada.
-6. Informe a data e confirme a matrícula do ano seguinte.
+3. A Direcção confirma em lote os resultados calculáveis na página de resultado anual, depois de fechar as pautas dos três trimestres.
+4. Se a pauta anual ainda não foi confirmada ou o resultado estiver **Pendente**, a renovação fica bloqueada.
+5. Se a decisão confirmada for **Transita** ou **Repete**, o sistema limita a escolha à classe indicada e sugere uma turma com vaga.
+6. Se o resultado confirmado for **Conclui**, a renovação é bloqueada.
+7. Informe a data e confirme a matrícula do ano seguinte.
 
-A renovação precisa ser de um ano letivo posterior ao último ano do aluno. A decisão é da direção; o sistema não promove automaticamente.
+A renovação precisa ser de um ano letivo posterior ao último ano do aluno. A confirmação é feita para os resultados calculáveis de toda a turma; os casos pendentes continuam a exigir revisão e não são renovados.
 
 ### 4.4 Transferir de turma no mesmo ano
 
@@ -138,6 +163,10 @@ O cancelamento altera o estado da matrícula sem apagar o histórico. Para mudan
 
 A ficha do aluno reúne dados pessoais, matrícula atual, histórico de matrículas/transferências e acesso ao extrato financeiro para perfis autorizados. A lista da turma mostra apenas matrículas ativas daquele ano letivo.
 
+Na ficha, abra **Documentos** para anexar Bilhete de Identidade, certidão, fotografia, certificados, declarações ou outro ficheiro. São aceites PDF, imagens e documentos Word até 10 MB. Os ficheiros são privados e só podem ser descarregados por utilizadores autorizados; informe um título e, se necessário, uma observação.
+
+O menu **Documentos escolares** permite à Administração, Direcção e Secretaria emitir declarações de notas com os registos dos três trimestres, declarações de frequência sem notas, boletins de um trimestre seleccionado com resumo da assiduidade anual e cartões de estudante. A declaração de notas não exige a selecção de trimestre; o boletim exige. O cartão utiliza a fotografia anexada à ficha quando estiver disponível. O certificado de conclusão só pode ser emitido após a Direcção confirmar o resultado anual como **Conclui**. Os PDFs são modelos de referência e devem ser revistos e assinados conforme as regras da escola antes de uso oficial.
+
 Na ficha da turma, escolha **Lista de Alunos** para consultar ou exportar a relação. Estão disponíveis impressão pelo navegador e downloads em PDF, Excel (`.xlsx`), Word (`.docx`) e CSV. Os arquivos incluem identificação da turma e sala. Confira o ano letivo antes de partilhar; a lista contém dados pessoais.
 
 ## 6. Avaliação e pauta
@@ -155,14 +184,14 @@ O professor só pode gravar notas em disciplinas que lhe foram atribuídas. O si
 
 ### 6.2 Critérios atualmente configurados
 
-A versão atual prevê:
+A configuração inicial segue como referência o Regulamento da Avaliação das Aprendizagens aprovado pelo Decreto Executivo n.º 106/26:
 
-- Até à 4.ª Classe do Primário: avaliação qualitativa, com Excelente, Bom, Suficiente e Insuficiente.
-- 5.ª e 6.ª Classes do Primário: escala de 1 a 10; aprovação por disciplina a partir de 5.
-- Ensino Secundário: escala de 0 a 20; aprovação por disciplina a partir de 10.
-- Nas pautas numéricas, a média trimestral só é calculada quando MAC, prova do professor e prova trimestral estão preenchidas. O exame é registado separadamente.
+- 1.ª à 4.ª Classe: registo qualitativo e descritivo, com Excelente, Bom, Suficiente e Insuficiente.
+- 5.ª e 6.ª Classes: registo combinado, com escala quantitativa de 1 a 10 e classificação qualitativa correspondente.
+- Ensino Secundário: registo combinado, com escala quantitativa de 0 a 20 e os níveis Excelente, Bom, Suficiente, Insuficiente e Mau.
+- As classificações numéricas são arredondadas à unidade. A apreciação descritiva acompanha o percurso avaliativo.
 
-Esses são os critérios implementados e devem ser validados pela escola antes do uso oficial, pois podem variar conforme o regulamento aplicável.
+O sistema calcula, nesta configuração inicial, a média trimestral a partir de MAC, prova do professor e prova trimestral. A pauta final agrupa os resultados dos três trimestres por disciplina e não calcula uma média anual oficial. Antes de emitir documentos oficiais, a Direcção Pedagógica deve confirmar a fórmula aplicável no Anexo III do regulamento e os modelos oficiais de mini-pauta e pauta. Os valores de exame registados no sistema não substituem o registo de Exame Nacional.
 
 ### 6.3 Fechar e reabrir uma pauta
 
@@ -173,20 +202,21 @@ Administração ou direção pode fechar a pauta de uma turma, disciplina e trim
 1. Abra **Pauta Final**.
 2. Selecione turma e ano letivo.
 3. Confira alunos e disciplinas.
-4. Descarregue o PDF para revisão.
+4. Descarregue o PDF para revisão. A pauta usa o brasão da República de Angola e agrupa os três trimestres por disciplina. Resultados ainda não confirmados aparecem como propostas.
 
-A pauta reúne os três trimestres. Para escalas numéricas, a média anual é informativa e só aparece quando os três resultados existem; não determina automaticamente a transição de classe.
+O PDF é emitido em A3 horizontal. As propostas usam uma média simples das três médias trimestrais nas classes numéricas; não representam uma média anual oficial e não substituem a validação de exames nacionais/extraordinários, assiduidade ou regras específicas do curso.
 
-### 6.5 Registar o resultado anual
+### 6.5 Consultar o resultado anual automático
 
-Administração ou direção escolhe **Registar resultados anuais** na Pauta Final.
+Administração ou direção pode consultar **Ver resultados calculados** na Pauta Final. Depois de fechar os três períodos de todas as disciplinas da turma, pode confirmar em lote os resultados calculáveis; não é necessário decidir aluno por aluno. Casos pendentes não são confirmados e não permitem renovação.
 
-1. Confira médias/classificações e pendências por disciplina.
-2. Registe a decisão da escola: Pendente, Transita, Repete ou Conclui.
-3. Para Transita ou Repete, selecione a classe seguinte.
-4. Se necessário, escreva uma observação e guarde.
+O sistema calcula Transita, Repete ou Conclui para os casos cobertos pelas regras programadas e mostra a classe de destino. Quando faltam médias/classificações, a classe seguinte não está configurada, há uma condição específica do curso ou é necessário um Exame Nacional sem registo próprio, o resultado aparece automaticamente como Pendente de revisão. Corrija/cadastre os dados necessários; não escolha manualmente a situação do aluno.
 
-O sistema registra quem tomou a decisão e quando. A decisão é manual e não substitui o conselho de classe nem as regras oficiais da escola.
+O cálculo atual usa uma média simples das médias trimestrais nas classes numéricas e as classificações registadas nas classes qualitativas. Nas classes numéricas sem Exame Nacional integrado, a regra operacional configurada exige que cada disciplina alcance a positiva; uma negativa gera a proposta “Repete”. Esta regra foi configurada conforme a orientação da escola e ainda deve ser confrontada com o texto integral do Anexo III antes de ser considerada critério legal certificado. A confirmação em lote não substitui essa validação. Exames nacionais/extraordinários, assiduidade e ocorrências disciplinares ainda não estão integrados no cálculo. A 9.ª e a 12.ª Classes ficam pendentes porque o Exame Nacional não tem um campo separado. Se uma nota for alterada, a confirmação anual é anulada e a turma deve ser revista e confirmada novamente.
+
+### 6.6 Registar e consultar assiduidade
+
+Em **Chamada / Assiduidade**, selecione turma, disciplina e data para registar presença, falta, falta justificada ou atraso. Pode acrescentar uma observação/justificação. O relatório permite filtrar por turma, disciplina, período e ocorrência, mostra totais e percentagem de assiduidade e exporta CSV. Atrasos contam como presença no cálculo. A assiduidade é acompanhada no sistema, mas não altera automaticamente a decisão anual.
 
 ## 7. Financeiro
 
@@ -209,6 +239,8 @@ As cobranças são geradas para matrículas ativas. Cobranças existentes para o
 
 São aceites pagamentos parciais. O sistema calcula o saldo e rejeita pagamento acima do valor devido. Situações como pago, parcial e atrasado são calculadas a partir de valores e vencimentos.
 
+O recibo PDF identifica a escola com o nome e o logótipo definidos em **Configurações da Escola**; se não houver logótipo configurado, usa a imagem padrão do sistema.
+
 ### 7.3 Registar despesas
 
 Informe categoria, descrição, valor, data, método e referência. Despesas são contabilizadas separadamente das mensalidades.
@@ -216,6 +248,10 @@ Informe categoria, descrição, valor, data, método e referência. Despesas sã
 ### 7.4 Consultar extrato de um aluno
 
 Na ficha do aluno, escolha **Extrato financeiro** e selecione um ano letivo com matrícula. O extrato reúne total cobrado, pago, saldo em aberto, atrasos e recibos. O filtro usa o ano letivo da matrícula, mesmo que atravesse dois anos civis.
+
+### 7.5 Consultar relatórios financeiros
+
+Abra **Relatórios financeiros** para filtrar por período, ano letivo, turma e tipo de cobrança. O resumo apresenta valores cobrados, recebidos, despesas e saldo em aberto; as despesas são agrupadas por categoria. Use **Exportar CSV** para descarregar um ficheiro compatível com folhas de cálculo, com detalhes das cobranças, pagamentos e despesas. O saldo em aberto considera as cobranças com vencimento dentro do período seleccionado e desconta todos os pagamentos já registados.
 
 ## 8. Auditoria
 
@@ -225,7 +261,7 @@ A auditoria registra eventos de notas, matrículas, mensalidades, pagamentos, tr
 
 ## 9. Dashboard
 
-O Dashboard apresenta resumos de alunos, turmas, disciplinas, classes e anos letivos conforme o perfil. Para direção e secretaria, também mostra cobranças pendentes, valores em dívida e alertas de atraso. Os cartões levam aos módulos correspondentes.
+O Dashboard apresenta resumos de alunos, turmas, disciplinas, classes e anos letivos conforme o perfil. Para direção e secretaria, também mostra cobranças pendentes, valores em dívida e alertas de atraso. A opção **Alertas** apresenta avisos de cobranças vencidas/a vencer, renovação de matrícula próxima e resultados anuais por confirmar; os alertas lidos permanecem no histórico até serem resolvidos pelo sistema.
 
 ## 10. Backups e recuperação
 
@@ -234,7 +270,7 @@ O backup criptografado inclui o banco MySQL e arquivos de `storage/app`, guardad
 1. Defina uma senha forte em `BACKUP_ARCHIVE_PASSWORD` no `.env` e guarde-a num gestor de senhas.
 2. Confira `DB_DUMP_BINARY_PATH` se a pasta do `mysqldump` diferir da configuração local.
 3. Crie um backup manual com `php artisan school:backup`.
-4. No Windows, configure o Agendador de Tarefas para executar `php artisan schedule:run` a cada minuto.
+4. No Windows, configure o Agendador de Tarefas para executar `php artisan schedule:run` a cada minuto. O comando `school:alerts` é agendado diariamente às 06:00; os alertas aparecem dentro do sistema e não enviam e-mail/SMS.
 5. Copie os ZIPs periodicamente para outro disco ou armazenamento externo.
 
 O backup local sozinho não protege contra perda do disco da aplicação. Restaurações devem ser feitas com cópia prévia dos dados atuais e preferencialmente simuladas num ambiente de teste. Consulte [Backups e recuperação](backup-and-restore.md) para os passos completos.
@@ -249,7 +285,7 @@ O backup local sozinho não protege contra perda do disco da aplicação. Restau
 4. Criar contas e atribuir professores.
 5. Criar turmas, definir capacidades e salas fixas, se aplicável.
 6. Cadastrar alunos novos e concluir matrículas.
-7. Renovar alunos que continuam, respeitando o resultado registado.
+7. Renovar alunos, respeitando o resultado calculado automaticamente.
 8. Conferir dados antes de emitir cobranças.
 
 ### Durante o ano
@@ -265,18 +301,18 @@ O backup local sozinho não protege contra perda do disco da aplicação. Restau
 
 1. Conferir notas dos três períodos.
 2. Emitir e revisar a Pauta Final.
-3. A direção registra decisão anual e classe seguinte.
-4. A secretaria usa a decisão para orientar a renovação.
+3. O sistema calcula os resultados anuais com as notas registadas.
+4. A Direcção confirma em lote os resultados calculáveis; a secretaria usa apenas os resultados confirmados para orientar a renovação.
 5. Fazer e verificar backups antes de manutenção ou mudança de ano.
 
 ## 12. Escopo atual e validações antes do contrato
 
 Para evitar apresentar como disponível algo que ainda não está operacional, valide estes pontos com a escola:
 
-- **Presenças:** há estrutura de dados, mas ainda não há tela operacional de chamada.
-- **Horários e conflitos de sala:** a sala é associada à turma; não há calendário nem detecção de uso simultâneo.
-- **Promoção:** a decisão anual é manual; médias não promovem automaticamente.
-- **Critérios académicos:** valide as escalas e limites programados com o regulamento da escola.
+- **Assiduidade:** a chamada e o relatório estão disponíveis; faltas não alteram automaticamente a aprovação ou reprovação.
+- **Horários:** é possível registar aulas semanais; o sistema impede sobreposição da turma, do professor ou da sala.
+- **Resultados anuais:** são calculados como proposta; só resultados confirmados pela Direcção permitem renovação. Casos que dependem de exame nacional ou de condições do curso sem dados integrados ficam pendentes.
+- **Critérios académicos:** confirme as fórmulas do Anexo III e os modelos de pauta dos Anexos IV a VII do Decreto Executivo n.º 106/26 com a Direcção Pedagógica.
 - **Backups:** dependem da senha no `.env` e do Agendador do Windows; armazenamento externo exige configuração adicional.
 - **Documentos oficiais:** confirme cabeçalhos, assinaturas, marca e requisitos antes de usar PDFs oficialmente.
 
@@ -288,7 +324,7 @@ Para evitar apresentar como disponível algo que ainda não está operacional, v
 4. Cadastrar aluno e concluir matrícula.
 5. Mostrar renovação e transferência na ficha do aluno.
 6. Associar professor à disciplina e lançar nota de demonstração.
-7. Emitir Pauta Final e registar um resultado anual de demonstração.
+7. Emitir a Pauta Final e conferir os resultados anuais calculados automaticamente.
 8. Emitir uma cobrança, registar pagamento parcial, abrir recibo e consultar extrato.
 9. Exportar lista de turma em PDF, Excel, Word e CSV.
 10. Mostrar auditoria e explicar a configuração necessária de backup.

@@ -27,6 +27,10 @@
 
     <div class="card">
         <div class="card-body">
+            <div class="alert alert-info">
+                Cartão de estudante, transporte e uniforme são cobrados apenas na matrícula de alunos novos.
+                Informe os valores por classe; valores vazios ou iguais a zero não geram cobrança.
+            </div>
             <form method="POST" action="{{ route('valores.update') }}">
                 @csrf
                 @method('PUT')

@@ -11,6 +11,14 @@ class CalculadoraNotas
         'insuficiente' => 'Insuficiente',
     ];
 
+    public const CLASSIFICACOES_SECUNDARIO = [
+        'excelente' => 'Excelente',
+        'bom' => 'Bom',
+        'suficiente' => 'Suficiente',
+        'insuficiente' => 'Insuficiente',
+        'mau' => 'Mau',
+    ];
+
     public function mediaPeriodo(?float $mac, ?float $provaProfessor, ?float $provaTrimestral): ?float
     {
         if ($mac === null || $provaProfessor === null || $provaTrimestral === null) {
@@ -66,8 +74,20 @@ class CalculadoraNotas
             $media >= 17 => 'excelente',
             $media >= 14 => 'bom',
             $media >= 10 => 'suficiente',
-            default => 'insuficiente',
+            $media >= 6 => 'insuficiente',
+            default => 'mau',
         };
+    }
+
+    public static function nomeClassificacao(?string $classificacao): ?string
+    {
+        if ($classificacao === null) {
+            return null;
+        }
+
+        return self::CLASSIFICACOES_QUALITATIVAS[$classificacao]
+            ?? self::CLASSIFICACOES_SECUNDARIO[$classificacao]
+            ?? null;
     }
 
     public function situacaoQualitativa(?string $classificacao): ?string

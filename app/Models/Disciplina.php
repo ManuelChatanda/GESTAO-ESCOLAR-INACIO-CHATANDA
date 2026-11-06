@@ -9,7 +9,12 @@ class Disciplina extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['nome', 'codigo', 'classe_id', 'curso_id'];
+    protected $fillable = [
+        'nome',
+        'codigo',
+        'classe_id',
+        'curso_id',
+    ];
 
     public function classe()
     {
@@ -21,35 +26,18 @@ class Disciplina extends Model
         return $this->belongsTo(Curso::class);
     }
 
-    /**
-     * Turmas onde esta disciplina é lecionada.
-     */
     public function turmas()
     {
-        return $this->belongsToMany(
-                Turma::class,
-                'turma_disciplina_professor',
-                'disciplina_id',   // FK deste lado (Disciplina)
-                'turma_id'         // FK do outro lado (Turma)
-            )
-            ->withPivot('user_id')
-            ->withTimestamps();
+        return $this->belongsToMany(Turma::class, 'turma_disciplina_professor')
+                    ->withPivot('user_id')
+                    ->withTimestamps();
     }
 
-    /**
-     * Professores que lecionam esta disciplina (em qualquer turma).
-     */
     public function professores()
     {
-        return $this->belongsToMany(
-                User::class,
-                'turma_disciplina_professor',
-                'disciplina_id',   // FK deste lado (Disciplina)
-                'user_id'          // FK do outro lado (User)
-            )
-            ->withPivot('turma_id')
-            ->withTimestamps()
-            ->distinct();
+        return $this->belongsToMany(User::class, 'turma_disciplina_professor')
+                    ->withPivot('turma_id')
+                    ->withTimestamps();
     }
 
     public function notas()
@@ -61,4 +49,5 @@ class Disciplina extends Model
     {
         return $this->hasMany(Presenca::class);
     }
+
 }

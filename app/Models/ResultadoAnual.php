@@ -13,11 +13,13 @@ class ResultadoAnual extends Model
         'resultado',
         'classe_seguinte_id',
         'observacao',
+        'confirmado',
         'decidido_por',
         'decidido_em',
     ];
 
     protected $casts = [
+        'confirmado' => 'boolean',
         'decidido_em' => 'datetime',
     ];
 

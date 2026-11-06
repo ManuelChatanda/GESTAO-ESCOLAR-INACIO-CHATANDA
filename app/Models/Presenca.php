@@ -14,6 +14,7 @@ class Presenca extends Model
         'disciplina_id',
         'data',
         'estado',
+        'observacao',
         'marcado_por',
     ];
 

@@ -63,6 +63,9 @@ class Mensalidade extends Model
             'matricula_novo',
             'matricula_transferido',
             'inscricao',
+            'cartao_estudante',
+            'transporte',
+            'uniforme',
             'renovacao',
         ]);
     }
@@ -101,6 +104,9 @@ class Mensalidade extends Model
             'matricula_novo' => '🎓 Matrícula',
             'matricula_transferido' => '🔁 Matrícula (Transf.)',
             'inscricao' => '📝 Inscrição',
+            'cartao_estudante' => '🪪 Cartão de estudante',
+            'transporte' => '🚌 Transporte',
+            'uniforme' => '👕 Uniforme',
             'renovacao' => '🔄 Confirmação',
             'certificado' => '📜 Certificado',
             'multa' => '⚠️ Multa',

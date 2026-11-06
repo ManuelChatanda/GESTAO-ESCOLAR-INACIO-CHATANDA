@@ -21,12 +21,18 @@ class ConfiguracaoController extends Controller
         $request->validate([
             'nome_escola'     => 'required|string|max:255',
             'nif'             => 'nullable|string|max:50',
-            'logo'            => 'nullable|image|mimes:jpeg,png,jpg,svg|max:2048',
+            'telefone'        => 'nullable|string|max:50',
+            'email'           => 'nullable|email|max:255',
+            'endereco'        => 'nullable|string|max:255',
+            'logo'            => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
             'data_expiracao'  => 'nullable|date',   // ✅ NOVO: aceita qualquer data
         ]);
 
         $config->nome_escola    = $request->nome_escola;
         $config->nif            = $request->nif;
+        $config->telefone       = $request->telefone;
+        $config->email          = $request->email;
+        $config->endereco       = $request->endereco;
         $config->data_expiracao = $request->data_expiracao;   // ✅ NOVO
 
         if ($request->hasFile('logo')) {

@@ -9,7 +9,15 @@ class Configuracao extends Model
 {
     protected $table = 'configuracoes';
 
-    protected $fillable = ['nome_escola', 'nif', 'logo', 'data_expiracao'];
+    protected $fillable = [
+        'nome_escola',
+        'nif',
+        'telefone',
+        'email',
+        'endereco',
+        'logo',
+        'data_expiracao',
+    ];
     
     protected $casts = [
         'data_expiracao' => 'date',

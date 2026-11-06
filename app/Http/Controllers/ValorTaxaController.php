@@ -18,6 +18,9 @@ class ValorTaxaController extends Controller
             'matricula_novo' => 'Matrícula (Novo)',
             'matricula_transferido' => 'Matrícula (Transf.)',
             'inscricao' => 'Inscrição',
+            'cartao_estudante' => 'Cartão de estudante',
+            'transporte' => 'Transporte',
+            'uniforme' => 'Uniforme',
             'renovacao' => 'Renovação',
             'propina' => 'Propina',
         ];

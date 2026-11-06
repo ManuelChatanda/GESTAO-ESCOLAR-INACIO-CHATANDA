@@ -14,11 +14,19 @@ class AlunoController extends Controller
     // Listagem + pesquisa (RF07) + Filtros + Renovação em Lote
     public function index(Request $request)
     {
+        $filtros = $request->validate([
+            'pesquisa' => ['nullable', 'string', 'max:150'],
+            'tipo_aluno' => ['nullable', 'string', 'in:novo,antigo,transferido,concluinte'],
+            'turma_id' => ['nullable', 'integer', 'exists:turmas,id'],
+            'ano_lectivo_id' => ['nullable', 'integer', 'exists:ano_lectivos,id'],
+            'estado' => ['nullable', 'string', 'in:ativo,transferido,desistente,concluido'],
+        ]);
+
         $query = Aluno::query();
 
         // Pesquisa
-        if ($request->filled('pesquisa')) {
-            $termo = $request->pesquisa;
+        if (!empty($filtros['pesquisa'])) {
+            $termo = $filtros['pesquisa'];
             $query->where(function ($q) use ($termo) {
                 $q->where('nome_completo', 'like', "%{$termo}%")
                   ->orWhere('numero_matricula', 'like', "%{$termo}%")
@@ -27,27 +35,23 @@ class AlunoController extends Controller
         }
 
         // Filtro por tipo_aluno
-        if ($request->filled('tipo_aluno')) {
-            $query->where('tipo_aluno', $request->tipo_aluno);
+        if (!empty($filtros['tipo_aluno'])) {
+            $query->where('tipo_aluno', $filtros['tipo_aluno']);
         }
 
-        // Filtro por turma
-        if ($request->filled('turma_id')) {
-            $query->whereHas('matriculas', function ($q) use ($request) {
-                $q->where('turma_id', $request->turma_id)
-                  ->where('estado', 'ativa');
+        if (!empty($filtros['turma_id']) || !empty($filtros['ano_lectivo_id'])) {
+            $query->whereHas('matriculas', function ($matricula) use ($filtros) {
+                $matricula->where('estado', 'ativa')
+                    ->when(!empty($filtros['turma_id']), fn ($q) => $q->where('turma_id', $filtros['turma_id']))
+                    ->when(!empty($filtros['ano_lectivo_id']), fn ($q) => $q->where('ano_lectivo_id', $filtros['ano_lectivo_id']));
             });
         }
 
-        // Filtro por ano letivo
-        if ($request->filled('ano_lectivo_id')) {
-            $query->whereHas('matriculas', function ($q) use ($request) {
-                $q->where('ano_lectivo_id', $request->ano_lectivo_id)
-                  ->where('estado', 'ativa');
-            });
+        if (!empty($filtros['estado'])) {
+            $query->where('estado', $filtros['estado']);
         }
 
-        $alunos = $query->orderByDesc('id')->paginate(20)->withQueryString();
+        $alunos = $query->withCount('matriculas')->orderBy('nome_completo')->paginate(20)->withQueryString();
 
         // Enviar as variáveis para os filtros
         $turmas = Turma::with(['classe', 'anoLectivo'])->orderBy('nome')->get();

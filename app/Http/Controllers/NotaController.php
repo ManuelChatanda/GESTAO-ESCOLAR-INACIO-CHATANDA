@@ -6,8 +6,10 @@ use App\Models\Disciplina;
 use App\Models\Matricula;
 use App\Models\Nota;
 use App\Models\PautaFechamento;
+use App\Models\ResultadoAnual;
 use App\Models\Turma;
 use App\Services\CalculadoraNotas;
+use App\Models\Configuracao;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -232,6 +234,16 @@ class NotaController extends Controller
                 }
 
                 $nota->save();
+                if ($nota->wasChanged()) {
+                    ResultadoAnual::where('matricula_id', $nota->matricula_id)
+                        ->where('confirmado', true)
+                        ->update([
+                            'confirmado' => false,
+                            'decidido_por' => null,
+                            'decidido_em' => null,
+                            'updated_at' => now(),
+                        ]);
+                }
             }
         });
 
@@ -296,18 +308,31 @@ class NotaController extends Controller
     }
 
     /**
-     * ✅ NOVO: Gerar o PDF da Mini-Pauta (Modelo Ministério)
+     * Gerar o PDF da Mini-Pauta.
      */
     public function exportarPdf(Request $request)
     {
-        $request->validate([
-            'turma_id' => 'required|integer|exists:turmas,id',
-            'disciplina_id' => 'required|integer|exists:disciplinas,id',
-            'periodo' => 'required|string'
+        $dados = $request->validate([
+            'turma_id' => ['required', 'integer', 'exists:turmas,id'],
+            'disciplina_id' => ['required', 'integer', 'exists:disciplinas,id'],
+            'periodo' => ['required', Rule::in(self::PERIODOS)],
         ]);
 
-        $turma = Turma::with(['classe', 'anoLectivo'])->findOrFail($request->turma_id);
-        $disciplina = Disciplina::findOrFail($request->disciplina_id);
+        $turma = $this->turmaAutorizada($request, $dados['turma_id']);
+        $turma->load(['classe.nivelEnsino', 'anoLectivo', 'curso', 'sala']);
+        $disciplina = $this->disciplinasCurriculares($turma)
+            ->whereKey($dados['disciplina_id'])
+            ->firstOrFail();
+
+        if ($request->user()->isProfessor()) {
+            abort_unless(
+                $turma->disciplinas()
+                    ->whereKey($disciplina->id)
+                    ->wherePivot('user_id', $request->user()->id)
+                    ->exists(),
+                403
+            );
+        }
         
         $matriculas = Matricula::with('aluno')
             ->where('turma_id', $turma->id)
@@ -316,9 +341,42 @@ class NotaController extends Controller
             ->orderBy('id')
             ->get();
 
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdfs.mini-pauta', compact('turma', 'disciplina', 'matriculas', 'request'));
+        $notas = Nota::whereIn('matricula_id', $matriculas->pluck('id'))
+            ->where('disciplina_id', $disciplina->id)
+            ->where('periodo', $dados['periodo'])
+            ->get()
+            ->keyBy('matricula_id');
+
+        $criterios = $this->criteriosDaTurma($turma, app(CalculadoraNotas::class));
+        $periodos = [
+            '1_trimestre' => '1.º Trimestre',
+            '2_trimestre' => '2.º Trimestre',
+            '3_trimestre' => '3.º Trimestre',
+        ];
+        $brasaoPath = resource_path('img/REPU.jpg');
+        $brasaoBase64 = file_exists($brasaoPath)
+            ? 'data:image/jpeg;base64,'.base64_encode(file_get_contents($brasaoPath))
+            : null;
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdfs.mini-pauta', [
+            'turma' => $turma,
+            'disciplina' => $disciplina,
+            'matriculas' => $matriculas,
+            'notas' => $notas,
+            'criterios' => $criterios,
+            'periodo' => $dados['periodo'],
+            'periodoLabel' => $periodos[$dados['periodo']],
+            'escola' => Configuracao::first(),
+            'brasaoBase64' => $brasaoBase64,
+            'emitidoEm' => now(),
+        ]);
         
-        return $pdf->setPaper('a4', 'landscape')->stream('mini-pauta.pdf');
+        $response = $pdf->setPaper('a4', 'landscape')->stream('mini-pauta.pdf');
+        $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+        $response->headers->set('Pragma', 'no-cache');
+        $response->headers->set('Expires', '0');
+
+        return $response;
     }
 
     private function turmaAutorizada(Request $request, int $turmaId): Turma

@@ -4,34 +4,146 @@
     <meta charset="utf-8">
     <title>Recibo {{ $pagamento->id }}</title>
     <style>
-        body { font-family: DejaVu Sans, sans-serif; color: #1f2937; font-size: 12px; }
-        h1 { text-align: center; font-size: 20px; margin-bottom: 4px; }
-        .subtitle { text-align: center; margin-bottom: 24px; color: #4b5563; }
-        table { width: 100%; border-collapse: collapse; }
-        td { padding: 9px; border-bottom: 1px solid #d1d5db; }
-        td:first-child { width: 40%; font-weight: bold; }
-        .amount { font-size: 18px; font-weight: bold; }
-        .footer { margin-top: 45px; text-align: center; color: #4b5563; font-size: 10px; }
+        body { 
+            font-family: Arial, Helvetica, sans-serif; 
+            color: #000; 
+            font-size: 12px; 
+            margin: 20px;
+        }
+        
+        /* Caixa Principal do Recibo */
+        .recibo-box { 
+            border: 2px solid #000; 
+            padding: 15px; 
+            max-width: 600px; 
+            margin: 20px auto 0 auto;
+        }
+        
+        .subtitle { 
+            text-align: center; 
+            font-weight: bold; 
+            font-size: 16px; 
+            text-decoration: underline; 
+            margin-bottom: 20px; 
+            margin-top: 10px;
+            text-transform: uppercase; 
+        }
+
+        /* Tabela de Layout */
+        .layout-table { width: 100%; border-collapse: collapse; }
+        .layout-table td { vertical-align: top; padding: 0; }
+        
+        /* Estilo das Caixas */
+        .box { 
+            border: 1px solid #000; 
+            padding: 8px; 
+            min-height: 45px;
+            margin-bottom: -1px; 
+            margin-right: -1px;
+        }
+        .label { 
+            font-size: 10px; 
+            font-weight: bold; 
+            text-transform: uppercase; 
+            display: block; 
+            margin-bottom: 5px;
+        }
+        .value { 
+            font-size: 14px; 
+            font-weight: bold;
+            display: block; 
+        }
+        .value-amount {
+            font-size: 16px;
+            font-weight: bold;
+            text-align: right;
+        }
+
+        /* Rodapé pequeno */
+        .footer { margin-top: 20px; text-align: center; font-size: 9px; color: #555; }
     </style>
 </head>
 <body>
-    <h1>{{ config('app.name', 'Escola') }}</h1>
-    <div class="subtitle">RECIBO DE PAGAMENTO N.º {{ str_pad((string) $pagamento->id, 6, '0', STR_PAD_LEFT) }}</div>
-    <table>
-        <tr><td>Aluno</td><td>{{ $pagamento->mensalidade->matricula->aluno->nome_completo }}</td></tr>
-        <tr><td>N.º de matrícula</td><td>{{ $pagamento->mensalidade->matricula->aluno->numero_matricula }}</td></tr>
-        <tr><td>Turma</td><td>{{ $pagamento->mensalidade->matricula->turma->nome ?? '—' }}</td></tr>
-        <tr><td>Referente a</td><td>Mensalidade {{ $pagamento->mensalidade->mes }}/{{ $pagamento->mensalidade->ano }}</td></tr>
-        <tr><td>Data do pagamento</td><td>{{ $pagamento->data_pagamento->format('d/m/Y') }}</td></tr>
-        <tr><td>Meio de pagamento</td><td>{{ ucfirst(str_replace('_', ' ', $pagamento->metodo)) }}</td></tr>
-        <tr><td>Referência</td><td>{{ $pagamento->referencia ?: '—' }}</td></tr>
-        <tr><td>Valor recebido</td><td class="amount">{{ number_format($financeiro->centimos($pagamento->valor_pago) / 100, 2, ',', '.') }} Kz</td></tr>
-        <tr><td>Saldo desta mensalidade</td><td>{{ number_format($saldoCentimos / 100, 2, ',', '.') }} Kz</td></tr>
-        <tr><td>Registado por</td><td>{{ $pagamento->registadoPor->name ?? '—' }}</td></tr>
-    </table>
-    <div class="footer">
-        Documento emitido pelo sistema de gestão escolar.<br>
-        Este recibo comprova apenas o valor recebido acima.
+
+    @php
+        // Dicionário para converter o número do mês em texto por extenso
+        $meses = [
+            1 => 'Janeiro', 2 => 'Fevereiro', 3 => 'Março', 4 => 'Abril',
+            5 => 'Maio', 6 => 'Junho', 7 => 'Julho', 8 => 'Agosto',
+            9 => 'Setembro', 10 => 'Outubro', 11 => 'Novembro', 12 => 'Dezembro'
+        ];
+        
+        $mensalidade = $pagamento->mensalidade;
+        $mesAtual = $mensalidade?->mes;
+        $mesExtenso = $mesAtual ? ($meses[(int)$mesAtual] ?? $mesAtual) : '—';
+        $nomeAluno = $mensalidade?->matricula?->aluno?->nome_completo ?? '—';
+        $tipoPagamento = match ($mensalidade?->tipo) {
+            'propina' => 'Propina',
+            'matricula_novo' => 'Matrícula',
+            'matricula_transferido' => 'Matrícula (Transferência)',
+            'inscricao' => 'Inscrição',
+            'cartao_estudante' => 'Cartão de estudante',
+            'transporte' => 'Transporte',
+            'uniforme' => 'Uniforme',
+            'renovacao' => 'Confirmação',
+            'certificado' => 'Certificado',
+            'multa' => 'Multa',
+            null => 'Pagamento',
+            default => 'Outro',
+        };
+    @endphp
+
+    <!-- Início do Formato do Recibo -->
+    <div class="recibo-box">
+        
+        <div class="subtitle">COMPROVATIVO DE PAGAMENTO</div>
+
+        <!-- Grelha de Informações -->
+        <table class="layout-table">
+            <tr>
+                <!-- Coluna Esquerda: Data -->
+                <td style="width: 50%;">
+                    <div class="box">
+                        <span class="label">Data de Pagamento:</span>
+                        <span class="value">{{ \Carbon\Carbon::parse($pagamento->data_pagamento)->format('d/m/Y') }}</span>
+                    </div>
+                </td>
+                <!-- Coluna Direita: Valor -->
+                <td style="width: 50%;">
+                    <div class="box">
+                        <span class="label">Valor Pago</span>
+                        <div class="value-amount">{{ number_format($pagamento->valor_pago / 100, 2, ',', '.') }} Kz</div>
+                    </div>
+                </td>
+            </tr>
+            <tr>
+                @if ($mensalidade?->tipo === 'propina')
+                    <td style="width: 50%;">
+                        <div class="box">
+                            <span class="label">Propina referente ao mês:</span>
+                            <span class="value">{{ $mesExtenso }}{{ $mensalidade->ano ? '/'.$mensalidade->ano : '' }}</span>
+                        </div>
+                    </td>
+                @endif
+                <td @if ($mensalidade?->tipo !== 'propina') colspan="2" @else style="width: 50%;" @endif>
+                    <div class="box">
+                        <span class="label">Tipo de cobrança</span>
+                        <span class="value">{{ $tipoPagamento }}</span>
+                    </div>
+                </td>
+            </tr>
+            <tr>
+                <!-- Linha extra: Apenas Nome do Aluno -->
+                <td colspan="2">
+                    <div class="box">
+                        <span class="label">NOME</span>
+                        <span class="value">{{ $nomeAluno }}</span>
+                    </div>
+                </td>
+            </tr>
+        </table>
+
     </div>
+
 </body>
 </html>

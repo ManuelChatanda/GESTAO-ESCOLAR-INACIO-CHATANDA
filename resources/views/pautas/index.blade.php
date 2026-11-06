@@ -61,20 +61,18 @@
                     </div>
                 @else
                     <div class="alert alert-info">
-                        A pauta apresenta os resultados trimestrais por disciplina. Para as classes numéricas,
-                        a média dos três trimestres é mostrada apenas como consolidação informativa, quando os três
-                        resultados estão lançados; não determina automaticamente a transição de classe.
-                        Para as classes com avaliação qualitativa, são apresentadas as classificações dos três períodos
-                        sem conversão para uma média numérica.
+                        A pauta apresenta as avaliações e propostas de resultado anual. A Direcção fecha os períodos e confirma
+                        em lote os resultados calculáveis antes de estes serem usados na renovação. O PDF usa formato horizontal
+                        A3; confirme os modelos oficiais aplicáveis antes de usar para certificação.
                     </div>
                     <a class="btn btn-danger"
                        href="{{ route('pautas.pdf', ['turma_id' => $turmaSelecionada->id]) }}">
-                        <i class="bi bi-file-earmark-pdf"></i> Descarregar Pauta Final (PDF)
+                        <i class="bi bi-file-earmark-pdf"></i> Visualizar Pauta Final (PDF)
                     </a>
                     @if (in_array(Auth::user()->perfil, ['admin', 'direcao']))
                         <a class="btn btn-outline-primary ms-2"
                            href="{{ route('pautas.resultado-anual', ['turma_id' => $turmaSelecionada->id]) }}">
-                            <i class="bi bi-check2-square"></i> Registar resultados anuais
+                            <i class="bi bi-list-check"></i> Ver resultados calculados
                         </a>
                     @endif
                 @endif

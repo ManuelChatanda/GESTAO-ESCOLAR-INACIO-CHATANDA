@@ -1,131 +1,143 @@
 <!doctype html>
-<html lang="pt">
+<html lang="pt-AO">
 <head>
     <meta charset="utf-8">
-    <title>Pauta Final - {{ $turma->nome }}</title>
+    <title>Pauta Geral - {{ $turma->nome }}</title>
     <style>
-        @page { margin: 24px 28px; }
-        body { font-family: DejaVu Sans, sans-serif; color: #172033; font-size: 10px; }
-        h1 { margin: 0 0 4px; font-size: 18px; text-align: center; text-transform: uppercase; }
-        h2 { margin: 18px 0 7px; padding: 5px 7px; background: #e9eef5; font-size: 12px; }
-        p { margin: 3px 0; }
-        .school { text-align: center; margin-bottom: 12px; }
-        .details { width: 100%; border-collapse: collapse; margin: 12px 0; }
-        .details td { padding: 4px 6px; border: 1px solid #8793a5; }
-        .grades { width: 100%; border-collapse: collapse; table-layout: fixed; }
-        .grades th, .grades td { border: 1px solid #687386; padding: 4px 3px; text-align: center; }
-        .grades th { background: #dbe3ee; font-weight: bold; }
+        @page { margin: 18px; }
+        body { font-family: DejaVu Sans, Arial, sans-serif; color: #000; font-size: 8px; }
+        .header { margin-bottom: 10px; text-align: center; }
+        .crest { width: 48px; height: auto; margin-bottom: 4px; }
+        .institution { font-size: 9px; font-weight: bold; text-transform: uppercase; }
+        .title { margin: 10px 0; text-align: center; font-size: 15px; font-weight: bold; }
+        .details { width: 100%; margin-bottom: 8px; border-collapse: collapse; }
+        .details td { padding: 3px 5px; font-size: 9px; font-weight: bold; }
+        .grades { width: 100%; border-collapse: collapse; table-layout: auto; }
+        .grades th, .grades td { border: 1px solid #000; padding: 3px 2px; text-align: center; }
+        .grades th { background: #f0f0f0; font-size: 7px; }
         .grades thead { display: table-header-group; }
-        .grades .student { width: 27%; text-align: left; }
-        .grades .number { width: 6%; }
-        .grades .name { text-align: left; }
-        .small { font-size: 8px; color: #4b5563; }
-        .notice { margin-top: 9px; font-size: 8px; color: #4b5563; }
-        .signatures { width: 100%; margin-top: 28px; border-collapse: collapse; }
-        .signatures td { width: 50%; text-align: center; padding-top: 25px; }
-        .signature-line { border-top: 1px solid #555; display: inline-block; width: 75%; padding-top: 4px; }
-        .page-break { page-break-after: always; }
+        .grades .number { width: 22px; }
+        .grades .student { min-width: 130px; text-align: left; }
+        .grades .grade { min-width: 25px; }
+        .grades .result { min-width: 55px; }
+        .negative { color: #d32f2f; font-weight: bold; }
+        .positive { color: #1565c0; font-weight: bold; }
+        .pending { color: #8a5700; }
+        .signatures { width: 100%; margin-top: 35px; border-collapse: collapse; }
+        .signatures td { width: 33.3%; padding-top: 28px; text-align: center; font-size: 9px; }
+        .signature-line { display: inline-block; width: 80%; padding-top: 4px; border-top: 1px solid #000; }
+        .footer { margin-top: 10px; text-align: right; font-size: 7px; }
     </style>
 </head>
 <body>
-    <div class="school">
-        <h1>Pauta Final</h1>
-        <p><strong>{{ config('app.name', 'Instituição de Ensino') }}</strong></p>
-        <p>República de Angola · Ministério da Educação</p>
+    <div class="header">
+        @if (!empty($brasaoBase64))
+            <img class="crest" src="{{ $brasaoBase64 }}" alt="Brasão da República de Angola">
+        @endif
+        <div class="institution">República de Angola</div>
+        <div class="institution">Governo Provincial da Educação</div>
+        @if ($escola?->nome_escola)
+            <div class="institution">{{ $escola->nome_escola }}</div>
+        @endif
     </div>
+
+    <div class="title">PAUTA GERAL FINAL</div>
 
     <table class="details">
         <tr>
-            <td><strong>Ano lectivo:</strong> {{ $turma->anoLectivo->designacao ?? '—' }}</td>
-            <td><strong>Classe:</strong> {{ $turma->classe->nome ?? '—' }}</td>
-            <td><strong>Turma:</strong> {{ $turma->nome }}</td>
-            <td><strong>Curso:</strong> {{ $turma->curso->nome ?? '—' }}</td>
-        </tr>
-        <tr>
-            <td colspan="2"><strong>Nível:</strong> {{ $turma->classe->nivelEnsino->nome ?? '—' }}</td>
-            <td colspan="2"><strong>Emitida em:</strong> {{ $emitidoEm->format('d/m/Y H:i') }}</td>
+            <td>CLASSE: {{ $turma->classe?->nome ?? '—' }}</td>
+            <td>TURMA: {{ $turma->nome }}</td>
+            <td>ANO LECTIVO: {{ $turma->anoLectivo?->designacao ?? '—' }}</td>
+            @if ($turma->curso)
+                <td>CURSO: {{ $turma->curso->nome }}</td>
+            @endif
         </tr>
     </table>
 
-    @foreach ($disciplinas as $disciplina)
-        <h2>Disciplina: {{ $disciplina->nome }}@if($disciplina->codigo) ({{ $disciplina->codigo }})@endif</h2>
-        <table class="grades">
-            <thead>
+    <table class="grades">
+        <thead>
+            <tr>
+                <th rowspan="2" class="number">N.º</th>
+                <th rowspan="2" class="student">NOME COMPLETO</th>
+                @foreach ($disciplinas as $disciplina)
+                    <th colspan="4">{{ $disciplina->nome }}</th>
+                @endforeach
+                <th rowspan="2" class="result">RESULTADO FINAL</th>
+                <th rowspan="2" class="result">CLASSE DE DESTINO</th>
+            </tr>
+            <tr>
+                @foreach ($disciplinas as $disciplina)
+                    <th class="grade">T1</th>
+                    <th class="grade">T2</th>
+                    <th class="grade">T3</th>
+                    <th class="grade">MFD</th>
+                @endforeach
+            </tr>
+        </thead>
+        <tbody>
+            @forelse ($registos as $registo)
+                @php
+                    $resultadoAnual = $registo['resultado_anual'];
+                    $resultadoLabel = ucfirst(str_replace('_', ' ', $resultadoAnual['resultado'] ?? 'Pendente'));
+                    $resultadoClasse = ($resultadoAnual['confirmado'] ?? false)
+                        ? (($resultadoAnual['resultado'] ?? null) === 'pendente' ? 'pending' : '')
+                        : 'pending';
+                @endphp
                 <tr>
-                    <th colspan="{{ $criterios['qualitativo'] ? 5 : 9 }}">
-                        {{ $disciplina->nome }} · {{ $turma->classe->nome ?? 'Classe' }} · Turma {{ $turma->nome }}
-                    </th>
-                </tr>
-                <tr>
-                    <th class="number">N.º</th>
-                    <th class="student">Nome do aluno</th>
-                    @foreach ($periodos as $periodo => $rotulo)
-                        <th>{{ $rotulo }}<br><span class="small">{{ $criterios['qualitativo'] ? 'Classificação' : 'Média (' . $criterios['escala'] . ')' }}</span></th>
-                        @unless($criterios['qualitativo'])
-                            <th>{{ $rotulo }}<br><span class="small">Exame ({{ $criterios['escala'] }})</span></th>
-                        @endunless
-                    @endforeach
-                    @unless($criterios['qualitativo'])
-                        <th>Média dos<br>trimestres</th>
-                    @endunless
-                </tr>
-            </thead>
-            <tbody>
-                @forelse ($registos as $registo)
-                    @php($resultado = $registo['resultados'][$disciplina->id])
-                    <tr>
-                        <td>{{ $loop->iteration }}</td>
-                        <td class="name">
-                            {{ $registo['aluno']->nome_completo }}
-                            <div class="small">{{ $registo['aluno']->numero_matricula }}</div>
-                        </td>
-                        @foreach ($resultado['trimestres'] as $trimestre)
-                            @if ($criterios['qualitativo'])
-                                <td>
-                                    {{ $trimestre['classificacao'] ? \App\Services\CalculadoraNotas::CLASSIFICACOES_QUALITATIVAS[$trimestre['classificacao']] : '—' }}
-                                    @if ($trimestre['apreciacao'])
-                                        <div class="small">{{ $trimestre['apreciacao'] }}</div>
-                                    @endif
-                                </td>
-                            @else
-                                <td>{{ $trimestre['media'] !== null ? number_format((float) $trimestre['media'], 0, ',', '.') : '—' }}</td>
-                                <td>{{ $trimestre['exame'] !== null ? number_format((float) $trimestre['exame'], 2, ',', '.') : '—' }}</td>
-                            @endif
-                        @endforeach
-                        @unless($criterios['qualitativo'])
-                            <td>
-                                {{ $resultado['media_anual'] !== null ? number_format((float) $resultado['media_anual'], 0, ',', '.') : '—' }}
+                    <td>{{ $loop->iteration }}</td>
+                    <td class="student">{{ $registo['aluno']?->nome_completo ?? '—' }}</td>
+                    @foreach ($disciplinas as $disciplina)
+                        @php($resultadoDisciplina = $registo['resultados'][$disciplina->id] ?? null)
+                        @foreach (['1_trimestre', '2_trimestre', '3_trimestre'] as $periodo)
+                            @php($trimestre = $resultadoDisciplina['trimestres'][$periodo] ?? null)
+                            @php($valor = $criterios['qualitativo']
+                                ? \App\Services\CalculadoraNotas::nomeClassificacao($trimestre['classificacao'] ?? null)
+                                : ($trimestre['media'] ?? null))
+                            @php($corNota = !$criterios['qualitativo'] && $valor !== null && $criterios['maximo'] === 20
+                                ? ((float) $valor < 10 ? 'negative' : 'positive')
+                                : '')
+                            <td class="{{ $corNota }}">
+                                @if ($valor !== null)
+                                    {{ $criterios['qualitativo'] ? $valor : number_format((float) $valor, 0, ',', '.') }}
+                                @else
+                                    —
+                                @endif
                             </td>
-                        @endunless
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="{{ $criterios['qualitativo'] ? 5 : 9 }}">Sem alunos com matrícula activa nesta turma.</td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
-        @unless($criterios['qualitativo'])
-            <p class="notice">
-                A média dos trimestres é a média aritmética simples das três médias trimestrais, arredondada à unidade,
-                e só é apresentada quando os três resultados estiverem disponíveis. É um consolidado informativo;
-                a situação de transição/progressão não é determinada por esta tabela.
-            </p>
-        @endunless
-        @if (! $loop->last)
-            <div class="page-break"></div>
-        @endif
-    @endforeach
-
-    @if ($disciplinas->isEmpty())
-        <p>Não existem disciplinas curriculares para esta turma.</p>
-    @endif
+                        @endforeach
+                        @php($valorAnual = $criterios['qualitativo']
+                            ? \App\Services\CalculadoraNotas::nomeClassificacao($resultadoDisciplina['classificacao_anual'] ?? null)
+                            : ($resultadoDisciplina['media_anual'] ?? null))
+                        @php($corAnual = !$criterios['qualitativo'] && $valorAnual !== null && $criterios['maximo'] === 20
+                            ? ((float) $valorAnual < 10 ? 'negative' : 'positive')
+                            : '')
+                        <td class="{{ $corAnual }}">
+                            @if ($valorAnual !== null)
+                                {{ $criterios['qualitativo'] ? $valorAnual : number_format((float) $valorAnual, 0, ',', '.') }}
+                            @else
+                                —
+                            @endif
+                        </td>
+                    @endforeach
+                    <td class="{{ $resultadoClasse }}">
+                        {{ ($resultadoAnual['confirmado'] ?? false) ? '' : 'Proposta: ' }}{{ $resultadoLabel }}
+                    </td>
+                    <td>{{ $resultadoAnual['classe_destino'] ?? '—' }}</td>
+                </tr>
+            @empty
+                <tr>
+                    <td colspan="{{ 4 + ($disciplinas->count() * 4) }}">Não há matrículas activas nesta turma.</td>
+                </tr>
+            @endforelse
+        </tbody>
+    </table>
 
     <table class="signatures">
         <tr>
+            <td><span class="signature-line">O(a) Professor(a)</span></td>
+            <td><span class="signature-line">O(a) Subdirector(a) Pedagógico(a)</span></td>
             <td><span class="signature-line">O(a) Director(a)</span></td>
-            <td><span class="signature-line">O(a) Responsável pela Pauta</span></td>
         </tr>
     </table>
+    <div class="footer">Emitido em {{ $emitidoEm->format('d/m/Y H:i') }}</div>
 </body>
 </html>

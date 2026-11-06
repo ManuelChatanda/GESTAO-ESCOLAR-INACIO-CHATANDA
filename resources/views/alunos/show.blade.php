@@ -4,6 +4,12 @@
             <h2 class="fs-4 mb-0">Ficha do Aluno</h2>
         </div>
         <div class="col-md-4 text-end">
+            <a href="{{ route('alunos.documentos.index', $aluno) }}" class="btn btn-outline-primary">
+                <i class="bi bi-folder2-open"></i> Documentos
+            </a>
+            <a href="{{ route('documentos-escolares.index', ['pesquisa' => $aluno->numero_matricula]) }}" class="btn btn-outline-info">
+                <i class="bi bi-file-earmark-person"></i> Emitir documentos
+            </a>
             <a href="{{ route('financeiro.alunos.extrato', $aluno) }}" class="btn btn-outline-success">
                 <i class="bi bi-cash-stack"></i> Extrato financeiro
             </a>
@@ -79,7 +85,6 @@
         $matriculaNoAnoActivo = $matriculasDoAluno->first(
             fn ($matricula) => $matricula->ano_lectivo_id === $anoActivo?->id
         );
-        $decisaoAnualMaisRecente = $matriculasDoAluno->first()?->resultadoAnual;
     @endphp
 
     <div class="card mb-3">
@@ -100,15 +105,9 @@
                         <i class="bi bi-person-plus"></i> Matrícula inicial
                     </a>
                 @elseif (!$matriculaNoAnoActivo)
-                    @if ($decisaoAnualMaisRecente?->resultado === 'conclui')
-                        <span class="badge text-bg-secondary">
-                            <i class="bi bi-check-circle"></i> Ciclo concluído
-                        </span>
-                    @else
-                        <a href="{{ route('matriculas.renovar.create', $aluno) }}" class="btn btn-sm btn-warning">
-                            <i class="bi bi-arrow-repeat"></i> Renovar matrícula
-                        </a>
-                    @endif
+                    <a href="{{ route('matriculas.renovar.create', $aluno) }}" class="btn btn-sm btn-warning">
+                        <i class="bi bi-arrow-repeat"></i> Renovar matrícula
+                    </a>
                 @else
                     <span class="badge text-bg-secondary">
                         Matrícula {{ $matriculaNoAnoActivo->estado }}

@@ -39,6 +39,8 @@ class CalculadoraNotasTest extends TestCase
         $this->assertTrue($calculadora->criterios('Ensino Primário', 4)['qualitativo']);
         $this->assertSame(10, $calculadora->criterios('Ensino Primário', 5)['maximo']);
         $this->assertSame(5, $calculadora->criterios('Ensino Primário', 5)['aprovacao']);
+        $this->assertFalse($calculadora->criterios('Ensino Primário', 5)['qualitativo']);
+        $this->assertSame(1, $calculadora->criterios('Ensino Primário', 5)['minimo']);
         $this->assertSame(20, $calculadora->criterios('I Ciclo', 7)['maximo']);
         $this->assertSame(10, $calculadora->criterios('II Ciclo', 10)['aprovacao']);
     }
@@ -48,8 +50,14 @@ class CalculadoraNotasTest extends TestCase
         $calculadora = new CalculadoraNotas;
 
         $this->assertSame('excelente', $calculadora->classificacao(9.0, true));
+        $this->assertSame('bom', $calculadora->classificacao(7.0, true));
         $this->assertSame('suficiente', $calculadora->classificacao(5.0, true));
         $this->assertSame('excelente', $calculadora->classificacao(17.0, false));
+        $this->assertSame('bom', $calculadora->classificacao(14.0, false));
+        $this->assertSame('suficiente', $calculadora->classificacao(10.0, false));
+        $this->assertSame('insuficiente', $calculadora->classificacao(6.0, false));
         $this->assertSame('insuficiente', $calculadora->classificacao(9.0, false));
+        $this->assertSame('mau', $calculadora->classificacao(5.0, false));
+        $this->assertSame('Mau', CalculadoraNotas::nomeClassificacao('mau'));
     }
 }

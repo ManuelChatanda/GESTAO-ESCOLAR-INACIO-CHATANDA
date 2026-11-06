@@ -5,10 +5,14 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreMatriculaRequest;
 use App\Models\Aluno;
 use App\Models\AnoLectivo;
+use App\Models\Classe;
 use App\Models\Matricula;
+use App\Models\ResultadoAnual;
 use App\Models\TransferenciaMatricula;
 use App\Models\Turma;
 use App\Services\MatriculaService;
+use App\Services\CalculadoraNotas;
+use App\Services\CalculadoraResultadoAnual;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -16,7 +20,9 @@ use Illuminate\Validation\ValidationException;
 class MatriculaController extends Controller
 {
     public function __construct(
-        protected MatriculaService $matriculaService
+        protected MatriculaService $matriculaService,
+        protected CalculadoraResultadoAnual $calculadoraResultadoAnual,
+        protected CalculadoraNotas $calculadoraNotas
     ) {}
 
     // ============================================================
@@ -91,17 +97,18 @@ class MatriculaController extends Controller
 
     public function createRenovacao(Aluno $aluno)
     {
-        $historico = $aluno->matriculas()->with(['anoLectivo', 'resultadoAnual.classeSeguinte'])->get();
+        $historico = $aluno->matriculas()->with('anoLectivo')->get();
         $ultimaMatricula = $historico
             ->sortBy(fn ($matricula) => $matricula->anoLectivo?->data_inicio?->timestamp ?? 0)
             ->last();
 
         abort_unless($ultimaMatricula?->anoLectivo, 422, 'O aluno ainda não tem matrícula anterior para renovar.');
 
-        $decisaoAnual = $ultimaMatricula->resultadoAnual;
-        $renovacaoConcluida = $decisaoAnual?->resultado === 'conclui';
-        $classeRecomendada = in_array($decisaoAnual?->resultado, ['transita', 'repete'], true)
-            ? $decisaoAnual->classeSeguinte
+        $decisaoAnual = $this->decisaoAnualConfirmada($ultimaMatricula);
+        $renovacaoConcluida = $decisaoAnual['resultado'] === 'conclui';
+        $renovacaoPendente = $decisaoAnual['resultado'] === 'pendente';
+        $classeRecomendada = $decisaoAnual['classe_destino_id']
+            ? Classe::find($decisaoAnual['classe_destino_id'])
             : null;
 
         $turmas = Turma::with(['classe', 'anoLectivo'])
@@ -109,6 +116,7 @@ class MatriculaController extends Controller
             ->whereDoesntHave('matriculas', fn ($query) => $query->where('aluno_id', $aluno->id))
             ->whereHas('anoLectivo', fn ($query) => $query->whereDate('data_inicio', '>', $ultimaMatricula->anoLectivo->data_inicio))
             ->when($renovacaoConcluida, fn ($query) => $query->whereRaw('1 = 0'))
+            ->when($renovacaoPendente, fn ($query) => $query->whereRaw('1 = 0'))
             ->when($classeRecomendada, fn ($query) => $query->where('classe_id', $classeRecomendada->id))
             ->orderBy('nome')
             ->get();
@@ -190,15 +198,28 @@ class MatriculaController extends Controller
         $alunos = collect();
 
         if ($request->filled('turma_origem_id')) {
-            $alunos = Matricula::with(['aluno', 'resultadoAnual.classeSeguinte'])
+            $matriculas = Matricula::with(['aluno', 'turma.classe.nivelEnsino'])
                 ->where('turma_id', $request->turma_origem_id)
                 ->where('estado', 'ativa')
+                ->get();
+            $resultados = $this->calculadoraResultadoAnual->paraMatriculas(
+                $matriculas,
+                $this->calculadoraNotas
+            );
+            $decisoesConfirmadas = ResultadoAnual::whereIn('matricula_id', $matriculas->pluck('id'))
+                ->where('confirmado', true)
                 ->get()
-                ->map(fn ($m) => [
-                    'matricula' => $m,
-                    'aluno' => $m->aluno,
-                    'decisao' => $m->resultadoAnual,
-                ]);
+                ->keyBy('matricula_id');
+            $alunos = $matriculas->map(function (Matricula $matricula) use ($resultados, $decisoesConfirmadas) {
+                    return [
+                        'matricula' => $matricula,
+                        'aluno' => $matricula->aluno,
+                        'decisao' => $this->formatarDecisaoConfirmada(
+                            $decisoesConfirmadas->get($matricula->id),
+                            $resultados->get($matricula->id)
+                        ),
+                    ];
+                });
         }
 
         return view('matriculas.renovacao-lote', compact(
@@ -218,30 +239,61 @@ class MatriculaController extends Controller
         ]);
 
         $turmaDestino = Turma::with('anoLectivo')->findOrFail($dados['turma_destino_id']);
+        abort_if(! $turmaDestino->anoLectivo, 422, 'A turma de destino não tem um ano letivo válido.');
+        $matriculasAnteriores = Matricula::with(['anoLectivo', 'turma.classe.nivelEnsino', 'turma.curso'])
+            ->whereIn('aluno_id', $dados['alunos'])
+            ->whereHas('anoLectivo', fn ($query) => $query->where(
+                'data_inicio',
+                '<',
+                $turmaDestino->anoLectivo->data_inicio
+            ))
+            ->get()
+            ->groupBy('aluno_id')
+            ->map(fn ($matriculas) => $matriculas
+                ->sortBy(fn (Matricula $matricula) => $matricula->anoLectivo?->data_inicio?->timestamp ?? 0)
+                ->last())
+            ->filter()
+            ->values();
+        $decisoesConfirmadas = ResultadoAnual::whereIn('matricula_id', $matriculasAnteriores->pluck('id'))
+            ->where('confirmado', true)
+            ->get()
+            ->keyBy('matricula_id');
+        $matriculasPorAluno = $matriculasAnteriores->keyBy('aluno_id');
         $renovados = 0;
         $erros = [];
 
-        DB::transaction(function () use ($dados, $turmaDestino, &$renovados, &$erros) {
+        DB::transaction(function () use (
+            $dados,
+            $turmaDestino,
+            $decisoesConfirmadas,
+            $matriculasPorAluno,
+            &$renovados,
+            &$erros
+        ) {
             foreach ($dados['alunos'] as $alunoId) {
                 $aluno = Aluno::findOrFail($alunoId);
 
-                // ✅ CORREÇÃO CRÍTICA: Procurar a matrícula cujo ano letivo é ANTERIOR ao ano de destino
-                $ultimaMatricula = $aluno->matriculas()
-                    ->whereHas('anoLectivo', function($q) use ($turmaDestino) {
-                        $q->where('data_inicio', '<', $turmaDestino->anoLectivo->data_inicio);
-                    })
-                    ->orderByDesc('id')
-                    ->first();
-                    
-                $decisao = $ultimaMatricula?->resultadoAnual;
+                $ultimaMatricula = $matriculasPorAluno->get($alunoId);
+                $decisao = $ultimaMatricula
+                    ? $this->formatarDecisaoConfirmada(
+                        $decisoesConfirmadas->get($ultimaMatricula->id),
+                        null
+                    )
+                    : null;
 
-                if (!$decisao || $decisao->resultado === 'pendente') {
-                    $erros[] = "{$aluno->nome_completo}: sem decisão anual";
+                if (!$decisao || $decisao['resultado'] === 'pendente') {
+                    $erros[] = "{$aluno->nome_completo}: resultado anual ainda não confirmado — "
+                        .($decisao['motivo'] ?? 'não há matrícula anterior');
                     continue;
                 }
 
-                if ($decisao->resultado === 'conclui') {
+                if ($decisao['resultado'] === 'conclui') {
                     $erros[] = "{$aluno->nome_completo}: concluiu o ciclo";
+                    continue;
+                }
+
+                if ($turmaDestino->classe_id !== $decisao['classe_destino_id']) {
+                    $erros[] = "{$aluno->nome_completo}: turma de destino não corresponde à classe calculada";
                     continue;
                 }
 
@@ -356,19 +408,23 @@ class MatriculaController extends Controller
                     ]);
                 }
 
-                $decisaoAnual = $ultimaMatricula->resultadoAnual;
-                if ($decisaoAnual?->resultado === 'conclui') {
+                $decisaoAnual = $this->decisaoAnualConfirmada($ultimaMatricula);
+                if ($decisaoAnual['resultado'] === 'conclui') {
                     throw ValidationException::withMessages([
-                        'turma_id' => 'A direção registou a conclusão do ciclo. Não é possível renovar esta matrícula.',
+                        'turma_id' => 'O resultado automático indica conclusão do ciclo. Não é possível renovar esta matrícula.',
                     ]);
                 }
 
-                if (in_array($decisaoAnual?->resultado, ['transita', 'repete'], true)) {
-                    if (! $decisaoAnual->classe_seguinte_id || $turma->classe_id !== $decisaoAnual->classe_seguinte_id) {
+                if (in_array($decisaoAnual['resultado'], ['transita', 'repete'], true)) {
+                    if (! $decisaoAnual['classe_destino_id'] || $turma->classe_id !== $decisaoAnual['classe_destino_id']) {
                         throw ValidationException::withMessages([
-                            'turma_id' => 'A turma escolhida não corresponde à classe seguinte registada pela direção.',
+                            'turma_id' => 'A turma escolhida não corresponde à classe indicada pelo resultado automático.',
                         ]);
                     }
+                } else {
+                    throw ValidationException::withMessages([
+                        'turma_id' => 'O resultado anual ainda não foi confirmado pela Direcção. Confirme a pauta anual antes de renovar a matrícula.',
+                    ]);
                 }
             } else {
                 if ($historico->isNotEmpty()) {
@@ -412,5 +468,34 @@ class MatriculaController extends Controller
                 'ano_adiantado' => $anoAdiantado,
             ]);
         });
+    }
+
+    private function decisaoAnualConfirmada(Matricula $matricula): array
+    {
+        $resultado = $matricula->resultadoAnual()
+            ->where('confirmado', true)
+            ->first();
+
+        return $this->formatarDecisaoConfirmada($resultado, null);
+    }
+
+    private function formatarDecisaoConfirmada(?ResultadoAnual $resultado, ?array $proposta): array
+    {
+        if (! $resultado) {
+            return [
+                'resultado' => 'pendente',
+                'motivo' => 'A Direcção ainda não confirmou os resultados calculados da turma na pauta anual.'
+                    .(filled($proposta['motivo'] ?? null) ? " Proposta automática: {$proposta['motivo']}" : ''),
+                'classe_destino_id' => null,
+                'classe_destino' => null,
+            ];
+        }
+
+        return [
+            'resultado' => $resultado->resultado,
+            'motivo' => $resultado->observacao,
+            'classe_destino_id' => $resultado->classe_seguinte_id,
+            'classe_destino' => $resultado->classeSeguinte?->nome,
+        ];
     }
 }

@@ -43,6 +43,11 @@ class Aluno extends Model
         return $this->hasMany(Matricula::class);
     }
 
+    public function documentos()
+    {
+        return $this->hasMany(AlunoDocumento::class);
+    }
+
     public function turmas()
     {
         return $this->belongsToMany(Turma::class, 'matriculas')

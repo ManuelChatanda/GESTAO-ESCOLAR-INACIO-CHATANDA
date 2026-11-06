@@ -1,103 +1,196 @@
 <x-app-layout>
-    <div class="container py-4" style="max-width: 800px;">
-        <h2 class="mb-4 fw-bold">⚙️ Configurações da Escola</h2>
+    <div class="school-settings-page">
+        <header class="school-settings-heading">
+            <div>
+                <p class="school-settings-eyebrow"><i class="bi bi-gear"></i> Administração</p>
+                <h1>Configuração da escola</h1>
+                <p class="text-muted mb-0">Mantenha os dados institucionais actualizados para os documentos e recibos.</p>
+            </div>
+        </header>
 
-        @if(session('sucesso')) 
-            <div class="alert alert-success">{{ session('sucesso') }}</div> 
+        @if (session('sucesso'))
+            <div class="alert alert-success alert-dismissible fade show" role="status">
+                <i class="bi bi-check-circle me-1"></i>{{ session('sucesso') }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
+            </div>
         @endif
 
-        <form method="POST" action="{{ route('configuracoes.update') }}" class="card p-4 shadow-sm border-0" enctype="multipart/form-data">
-            @csrf 
+        @if ($errors->any())
+            <div class="alert alert-danger" role="alert">
+                <strong>Verifique os campos indicados:</strong>
+                <ul class="mb-0 mt-1">
+                    @foreach ($errors->all() as $erro)
+                        <li>{{ $erro }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <form method="POST" action="{{ route('configuracoes.update') }}" enctype="multipart/form-data">
+            @csrf
             @method('PUT')
 
-            <div class="mb-3">
-                <label class="form-label fw-bold">Nome da Escola</label>
-                <input type="text" name="nome_escola" value="{{ $config->nome_escola }}" class="form-control" required>
-            </div>
-
-            <div class="mb-3">
-                <label class="form-label fw-bold">NIF</label>
-                <input type="text" name="nif" value="{{ $config->nif }}" class="form-control" placeholder="Ex: 5000000000">
-            </div>
-
-            {{-- ✅ LOGOTIPO COM PREVIEW --}}
-            <div class="mb-4">
-                <label class="form-label fw-bold">Logotipo da Escola</label>
-                <input type="file" name="logo" id="logoInput" class="form-control" accept="image/*">
-                <small class="text-muted">Formatos: JPG, PNG, SVG. Máx: 2MB.</small>
-
-                <div class="mt-3">
-                    <img id="logoPreview"
-                         src="{{ $config->logo ? asset('storage/' . $config->logo) : '' }}"
-                         alt="Pré-visualização do logo"
-                         class="rounded border {{ $config->logo ? '' : 'd-none' }}"
-                         style="max-height: 120px; background: #f8fafc; padding: 8px;">
+            <section class="card school-settings-card mb-4" aria-labelledby="school-identity-heading">
+                <div class="card-header">
+                    <span class="school-settings-section-icon"><i class="bi bi-building"></i></span>
+                    <div>
+                        <h2 id="school-identity-heading">Identificação da escola</h2>
+                        <p>Dados que identificam a instituição no sistema.</p>
+                    </div>
                 </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label for="nome_escola" class="form-label">Nome da escola <span class="text-danger">*</span></label>
+                            <input id="nome_escola" type="text" name="nome_escola"
+                                   value="{{ old('nome_escola', $config->nome_escola) }}"
+                                   class="form-control @error('nome_escola') is-invalid @enderror" maxlength="255" required>
+                            @error('nome_escola')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-md-4">
+                            <label for="nif" class="form-label">NIF</label>
+                            <input id="nif" type="text" name="nif" value="{{ old('nif', $config->nif) }}"
+                                   class="form-control @error('nif') is-invalid @enderror" maxlength="50"
+                                   placeholder="Número de identificação fiscal">
+                            @error('nif')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-md-6">
+                            <label for="telefone" class="form-label">Telefone de contacto</label>
+                            <input id="telefone" type="tel" name="telefone" value="{{ old('telefone', $config->telefone) }}"
+                                   class="form-control @error('telefone') is-invalid @enderror" maxlength="50"
+                                   autocomplete="tel" placeholder="Ex.: +244 9xx xxx xxx">
+                            @error('telefone')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-md-6">
+                            <label for="email" class="form-label">Email institucional</label>
+                            <input id="email" type="email" name="email" value="{{ old('email', $config->email) }}"
+                                   class="form-control @error('email') is-invalid @enderror" maxlength="255"
+                                   autocomplete="email" placeholder="Ex.: secretaria@escola.ao">
+                            @error('email')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-12">
+                            <label for="endereco" class="form-label">Endereço</label>
+                            <input id="endereco" type="text" name="endereco" value="{{ old('endereco', $config->endereco) }}"
+                                   class="form-control @error('endereco') is-invalid @enderror" maxlength="255"
+                                   autocomplete="street-address" placeholder="Rua, bairro, município e província">
+                            @error('endereco')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="card school-settings-card mb-4" aria-labelledby="school-brand-heading">
+                <div class="card-header">
+                    <span class="school-settings-section-icon"><i class="bi bi-image"></i></span>
+                    <div>
+                        <h2 id="school-brand-heading">Identidade visual</h2>
+                        <p>O logótipo é apresentado no sistema e nos documentos escolares.</p>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="row g-4 align-items-center">
+                        <div class="col-md-7">
+                            <label for="logoInput" class="form-label">Logótipo da escola</label>
+                            <input type="file" name="logo" id="logoInput"
+                                   class="form-control @error('logo') is-invalid @enderror"
+                                   accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+                            <div class="form-text">JPG ou PNG. Tamanho máximo: 2 MB.</div>
+                            @error('logo')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-md-5">
+                            <div class="school-logo-preview" aria-live="polite">
+                                <span id="logoPlaceholder" class="{{ $config->logo ? 'd-none' : '' }}">
+                                    <i class="bi bi-image"></i> Pré-visualização do logótipo
+                                </span>
+                                <img id="logoPreview"
+                                     src="{{ $config->logo ? asset('storage/' . $config->logo) : '' }}"
+                                     alt="Pré-visualização do logótipo da escola"
+                                     class="{{ $config->logo ? '' : 'd-none' }}">
+                            </div>
+                            @if ($config->logo)
+                                <p class="small text-muted text-center mt-2 mb-0">Logótipo actualmente guardado</p>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="card school-settings-card mb-4" aria-labelledby="license-heading">
+                <div class="card-header">
+                    <span class="school-settings-section-icon school-settings-license-icon"><i class="bi bi-shield-check"></i></span>
+                    <div>
+                        <h2 id="license-heading">Licença do sistema</h2>
+                        <p>Defina a data de validade ou deixe sem prazo.</p>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3 align-items-end">
+                        <div class="col-md-6">
+                            <label for="data_expiracao" class="form-label">Data de expiração</label>
+                            <input id="data_expiracao" type="date" name="data_expiracao"
+                                   class="form-control @error('data_expiracao') is-invalid @enderror"
+                                   value="{{ old('data_expiracao', $config->data_expiracao?->format('Y-m-d')) }}">
+                            @error('data_expiracao')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            <div class="form-text">
+                                Estado actual:
+                                <strong>{{ $config->data_expiracao ? $config->data_expiracao->format('d/m/Y') : 'Sem prazo definido' }}</strong>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-license-days="7">+ 1 semana</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-license-days="30">+ 1 mês</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-license-days="90">+ 3 meses</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-license-days="365">+ 1 ano</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger" id="clearLicenseDate">Sem prazo</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <div class="school-settings-actions">
+                <span class="small text-muted">As alterações são guardadas na base de dados.</span>
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-save"></i> Guardar configurações
+                </button>
             </div>
-
-            <hr class="my-4">
-
-            {{-- ✅ DATA DE EXPIRAÇÃO --}}
-            <div class="mb-3">
-                <label class="form-label fw-bold">
-                    <i class="bi bi-calendar-check me-1 text-primary"></i>
-                    Data de Expiração da Licença
-                </label>
-                <input type="date"
-                       name="data_expiracao"
-                       class="form-control"
-                       value="{{ $config->data_expiracao ? $config->data_expiracao->format('Y-m-d') : '' }}">
-                <small class="text-muted">
-                    Deixa em branco para licença sem prazo.
-                    Atualmente: 
-                    <strong>
-                        {{ $config->data_expiracao ? $config->data_expiracao->format('d/m/Y') : 'Sem prazo' }}
-                    </strong>
-                </small>
-            </div>
-
-            <div class="d-flex gap-2 mb-4 flex-wrap">
-                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setData(7)">+ 1 Semana</button>
-                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setData(30)">+ 1 Mês</button>
-                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setData(90)">+ 3 Meses</button>
-                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setData(365)">+ 1 Ano</button>
-                <button type="button" class="btn btn-sm btn-outline-danger" onclick="limparData()">Limpar</button>
-            </div>
-
-            <button class="btn btn-primary w-100 py-2 fw-bold">
-                <i class="bi bi-save me-1"></i> Guardar Configurações
-            </button>
         </form>
     </div>
 
     <script>
-        // ✅ Preview do logo ao escolher ficheiro
-        document.getElementById('logoInput').addEventListener('change', function (event) {
-            const file = event.target.files[0];
-            const preview = document.getElementById('logoPreview');
+        const logoInput = document.getElementById('logoInput');
+        const logoPreview = document.getElementById('logoPreview');
+        const logoPlaceholder = document.getElementById('logoPlaceholder');
+        let previewUrl = null;
 
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = function (e) {
-                    preview.src = e.target.result;
-                    preview.classList.remove('d-none');
-                };
-                reader.readAsDataURL(file);
-            } else {
-                preview.src = '';
-                preview.classList.add('d-none');
+        logoInput.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (previewUrl) {
+                URL.revokeObjectURL(previewUrl);
+                previewUrl = null;
             }
+            if (!file) return;
+
+            previewUrl = URL.createObjectURL(file);
+            logoPreview.src = previewUrl;
+            logoPreview.classList.remove('d-none');
+            logoPlaceholder.classList.add('d-none');
         });
 
-        function setData(dias) {
-            const data = new Date();
-            data.setDate(data.getDate() + dias);
-            const dataFormatada = data.toISOString().split('T')[0];
-            document.querySelector('input[name="data_expiracao"]').value = dataFormatada;
-        }
+        document.querySelectorAll('[data-license-days]').forEach((button) => {
+            button.addEventListener('click', () => {
+                const date = new Date();
+                date.setDate(date.getDate() + Number(button.dataset.licenseDays));
+                const year = date.getFullYear();
+                const month = String(date.getMonth() + 1).padStart(2, '0');
+                const day = String(date.getDate()).padStart(2, '0');
+                document.getElementById('data_expiracao').value = `${year}-${month}-${day}`;
+            });
+        });
 
-        function limparData() {
-            document.querySelector('input[name="data_expiracao"]').value = '';
-        }
+        document.getElementById('clearLicenseDate').addEventListener('click', () => {
+            document.getElementById('data_expiracao').value = '';
+        });
     </script>
 </x-app-layout>

@@ -6,10 +6,13 @@ use App\Models\Aluno;
 use App\Models\AnoLectivo;
 use App\Models\Classe;
 use App\Models\Matricula;
+use App\Models\Mensalidade;
 use App\Models\NivelEnsino;
 use App\Models\ResultadoAnual;
 use App\Models\Turma;
 use App\Models\User;
+use App\Models\ValorTaxaPorClasse;
+use App\Services\MatriculaService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -56,6 +59,18 @@ class MatriculaFluxoTest extends TestCase
             'data_matricula' => '2025-09-01',
             'estado' => 'ativa',
         ]);
+        $matriculaAnterior = Matricula::where('aluno_id', $aluno->id)
+            ->where('ano_lectivo_id', $anoAnterior->id)
+            ->firstOrFail();
+        ResultadoAnual::create([
+            'matricula_id' => $matriculaAnterior->id,
+            'resultado' => 'transita',
+            'classe_seguinte_id' => $classe->id,
+            'observacao' => 'Resultado confirmado em lote.',
+            'confirmado' => true,
+            'decidido_por' => $user->id,
+            'decidido_em' => now(),
+        ]);
 
         $response = $this->actingAs($user)->post(route('matriculas.renovar.store', $aluno), [
             'turma_id' => $turmaSeguinte->id,
@@ -76,87 +91,85 @@ class MatriculaFluxoTest extends TestCase
         ]);
     }
 
-    public function test_transito_renovation_is_limited_to_the_class_recorded_by_direction(): void
+    public function test_new_student_is_charged_card_transport_and_uniform_fees(): void
     {
-        [
-            'user' => $user,
-            'aluno' => $aluno,
-            'matricula' => $matricula,
-            'anoSeguinte' => $anoSeguinte,
-            'classeSeguinte' => $classeSeguinte,
-            'classeAlternativa' => $classeAlternativa,
-        ] = $this->prepararBaseDeRenovacao();
-
-        $turmaPermitida = $this->turma($anoSeguinte, '2ª A', $classeSeguinte);
-        $turmaAlternativa = $this->turma($anoSeguinte, '3ª A', $classeAlternativa);
-        ResultadoAnual::create([
-            'matricula_id' => $matricula->id,
-            'resultado' => 'transita',
-            'classe_seguinte_id' => $classeSeguinte->id,
-        ]);
-
-        $this->actingAs($user)
-            ->get(route('matriculas.renovar.create', $aluno))
-            ->assertOk()
-            ->assertSee($classeSeguinte->nome)
-            ->assertDontSee($turmaAlternativa->nome);
-
-        $this->actingAs($user)
-            ->from(route('matriculas.renovar.create', $aluno))
-            ->post(route('matriculas.renovar.store', $aluno), [
-                'turma_id' => $turmaAlternativa->id,
-                'data_matricula' => '2026-10-15',
-            ])
-            ->assertSessionHasErrors('turma_id');
-
-        $this->assertDatabaseCount('matriculas', 1);
-
-        $this->actingAs($user)
-            ->post(route('matriculas.renovar.store', $aluno), [
-                'turma_id' => $turmaPermitida->id,
-                'data_matricula' => '2026-10-15',
-            ])
-            ->assertRedirect(route('turmas.show', $turmaPermitida));
-
-        $this->assertDatabaseHas('matriculas', [
+        $ano = $this->ano('2026/2027', '2026-09-01', true);
+        $classe = $this->classe();
+        $turma = $this->turma($ano, '1ª A', $classe);
+        $aluno = $this->aluno();
+        $matricula = Matricula::create([
             'aluno_id' => $aluno->id,
-            'turma_id' => $turmaPermitida->id,
-            'ano_lectivo_id' => $anoSeguinte->id,
+            'turma_id' => $turma->id,
+            'ano_lectivo_id' => $ano->id,
+            'data_matricula' => '2026-09-01',
+            'estado' => 'ativa',
+            'tipo_operacao' => 'matricula',
+            'primeira_matricula' => true,
+            'mes_adiantado' => 9,
+            'ano_adiantado' => 2026,
         ]);
+
+        foreach ([
+            'matricula_novo',
+            'inscricao',
+            'cartao_estudante',
+            'transporte',
+            'uniforme',
+            'propina',
+        ] as $tipo) {
+            ValorTaxaPorClasse::create([
+                'tipo' => $tipo,
+                'classe_id' => $classe->id,
+                'ano_lectivo_id' => $ano->id,
+                'valor' => 1000,
+            ]);
+        }
+
+        app(MatriculaService::class)->emitirTaxasDaMatricula($matricula);
+
+        $this->assertEqualsCanonicalizing(
+            ['matricula_novo', 'inscricao', 'cartao_estudante', 'transporte', 'uniforme', 'propina'],
+            Mensalidade::where('matricula_id', $matricula->id)->pluck('tipo')->all()
+        );
     }
 
-    public function test_repete_renovation_allows_the_class_recorded_by_direction(): void
+    public function test_existing_student_renewal_does_not_add_new_student_fees(): void
     {
-        [
-            'user' => $user,
-            'aluno' => $aluno,
-            'matricula' => $matricula,
-            'anoSeguinte' => $anoSeguinte,
-            'classeAtual' => $classeAtual,
-        ] = $this->prepararBaseDeRenovacao();
-
-        $turmaRepeticao = $this->turma($anoSeguinte, '1ª B', $classeAtual);
-        ResultadoAnual::create([
-            'matricula_id' => $matricula->id,
-            'resultado' => 'repete',
-            'classe_seguinte_id' => $classeAtual->id,
-        ]);
-
-        $this->actingAs($user)
-            ->post(route('matriculas.renovar.store', $aluno), [
-                'turma_id' => $turmaRepeticao->id,
-                'data_matricula' => '2026-10-15',
-            ])
-            ->assertRedirect(route('turmas.show', $turmaRepeticao));
-
-        $this->assertDatabaseHas('matriculas', [
+        $ano = $this->ano('2026/2027', '2026-09-01', true);
+        $classe = $this->classe();
+        $turma = $this->turma($ano, '1ª A', $classe);
+        $aluno = $this->aluno();
+        $aluno->update(['tipo_aluno' => 'antigo']);
+        $matricula = Matricula::create([
             'aluno_id' => $aluno->id,
-            'turma_id' => $turmaRepeticao->id,
-            'ano_lectivo_id' => $anoSeguinte->id,
+            'turma_id' => $turma->id,
+            'ano_lectivo_id' => $ano->id,
+            'data_matricula' => '2026-09-01',
+            'estado' => 'ativa',
+            'tipo_operacao' => 'confirmacao',
+            'primeira_matricula' => false,
+            'mes_adiantado' => 9,
+            'ano_adiantado' => 2026,
         ]);
+
+        foreach (['renovacao', 'cartao_estudante', 'transporte', 'uniforme', 'propina'] as $tipo) {
+            ValorTaxaPorClasse::create([
+                'tipo' => $tipo,
+                'classe_id' => $classe->id,
+                'ano_lectivo_id' => $ano->id,
+                'valor' => 1000,
+            ]);
+        }
+
+        app(MatriculaService::class)->emitirTaxasDaMatricula($matricula);
+
+        $this->assertEqualsCanonicalizing(
+            ['renovacao', 'propina'],
+            Mensalidade::where('matricula_id', $matricula->id)->pluck('tipo')->all()
+        );
     }
 
-    public function test_conclui_result_blocks_renewal(): void
+    public function test_renewal_requires_a_confirmed_annual_result_and_ignores_legacy_decisions(): void
     {
         [
             'user' => $user,
@@ -169,57 +182,25 @@ class MatriculaFluxoTest extends TestCase
         $turmaSeguinte = $this->turma($anoSeguinte, '2ª A', $classeSeguinte);
         ResultadoAnual::create([
             'matricula_id' => $matricula->id,
-            'resultado' => 'conclui',
+            'resultado' => 'transita',
+            'classe_seguinte_id' => $classeSeguinte->id,
         ]);
 
         $this->actingAs($user)
             ->get(route('matriculas.renovar.create', $aluno))
             ->assertOk()
-            ->assertSee('conclusão do ciclo');
+            ->assertSee('A renovação aguarda a confirmação da pauta anual');
 
         $this->actingAs($user)
+            ->from(route('matriculas.renovar.create', $aluno))
             ->post(route('matriculas.renovar.store', $aluno), [
                 'turma_id' => $turmaSeguinte->id,
                 'data_matricula' => '2026-10-15',
-            ])
-            ->assertSessionHasErrors('turma_id');
+                'mes_adiantado' => 10,
+                'ano_adiantado' => 2026,
+            ])->assertSessionHasErrors('turma_id');
 
         $this->assertDatabaseCount('matriculas', 1);
-    }
-
-    public function test_pendente_result_warns_but_keeps_manual_class_choice(): void
-    {
-        [
-            'user' => $user,
-            'aluno' => $aluno,
-            'matricula' => $matricula,
-            'anoSeguinte' => $anoSeguinte,
-            'classeAlternativa' => $classeAlternativa,
-        ] = $this->prepararBaseDeRenovacao();
-
-        $turmaEscolhida = $this->turma($anoSeguinte, '3ª A', $classeAlternativa);
-        ResultadoAnual::create([
-            'matricula_id' => $matricula->id,
-            'resultado' => 'pendente',
-        ]);
-
-        $this->actingAs($user)
-            ->get(route('matriculas.renovar.create', $aluno))
-            ->assertOk()
-            ->assertSee('Ainda não há decisão anual final');
-
-        $this->actingAs($user)
-            ->post(route('matriculas.renovar.store', $aluno), [
-                'turma_id' => $turmaEscolhida->id,
-                'data_matricula' => '2026-10-15',
-            ])
-            ->assertRedirect(route('turmas.show', $turmaEscolhida));
-
-        $this->assertDatabaseHas('matriculas', [
-            'aluno_id' => $aluno->id,
-            'turma_id' => $turmaEscolhida->id,
-            'ano_lectivo_id' => $anoSeguinte->id,
-        ]);
     }
 
     public function test_transfer_keeps_the_original_class_in_the_history(): void
@@ -267,6 +248,7 @@ class MatriculaFluxoTest extends TestCase
             'data_matricula' => '2026-10-15',
             'estado' => 'ativa',
         ]);
+        $turma->update(['turno' => 'Tarde']);
 
         $pagina = $this->actingAs($user)->get(route('turmas.alunos.lista', $turma));
         $pagina->assertOk()
@@ -274,9 +256,26 @@ class MatriculaFluxoTest extends TestCase
             ->assertSee($aluno->nome_completo)
             ->assertSee($ano->designacao);
 
+        $csv = $this->actingAs($user)->get(route('turmas.alunos.csv', $turma));
+        $csv->assertDownload('lista-alunos-turma-'.$turma->id.'.csv');
+        $conteudoCsv = $csv->streamedContent();
+        $this->assertStringContainsString('LISTA DA TURMA', $conteudoCsv);
+        $this->assertStringContainsString('Tarde', $conteudoCsv);
+        $this->assertStringContainsString('Nº;NOME DO ALUNO;IDADE;SEXO;DATA DE NASCIMENTO;CONTACTOS', $conteudoCsv);
+        $this->assertStringContainsString('Aluno de Teste;', $conteudoCsv);
+        $this->assertStringContainsString(';M;01/01/2015;900000000', $conteudoCsv);
+
+        $pdf = $this->actingAs($user)->get(route('turmas.alunos.pdf', $turma));
+        $pdf->assertDownload('lista-alunos-turma-'.$turma->id.'.pdf');
+        $this->assertStringStartsWith('%PDF-', $pdf->streamedContent());
+
+        $excel = $this->actingAs($user)->get(route('turmas.alunos.excel', $turma));
+        $excel->assertDownload('lista-alunos-turma-'.$turma->id.'.xlsx');
+        $this->assertStringStartsWith('PK', $excel->streamedContent());
+
         $this->actingAs($user)
-            ->get(route('turmas.alunos.csv', $turma))
-            ->assertDownload('lista-alunos-turma-'.$turma->id.'.csv');
+            ->get(route('turmas.alunos.word', $turma))
+            ->assertDownload('lista-alunos-turma-'.$turma->id.'.docx');
     }
 
     private function secretaria(): User

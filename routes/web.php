@@ -1,16 +1,21 @@
 <?php
 
 use App\Http\Controllers\AlunoController;
+use App\Http\Controllers\AlunoDocumentoController;
+use App\Http\Controllers\AlertaController;
 use App\Http\Controllers\AnoLectivoController;
 use App\Http\Controllers\AuditoriaController;
 use App\Http\Controllers\ClasseController;
 use App\Http\Controllers\CursoController;
 use App\Http\Controllers\DisciplinaController;
+use App\Http\Controllers\DocumentoEscolarController;
 use App\Http\Controllers\FinanceiroController;
+use App\Http\Controllers\HorarioController;
 use App\Http\Controllers\MatriculaController;
 use App\Http\Controllers\NivelEnsinoController;
 use App\Http\Controllers\NotaController;
 use App\Http\Controllers\PautaController;
+use App\Http\Controllers\PresencaController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SalaController;
 use App\Http\Controllers\TurmaController;
@@ -98,10 +103,31 @@ Route::middleware('auth')->group(function () {
     // ALUNOS → admin, direcao, secretaria
     // ========================================
     Route::middleware('perfil:admin,direcao,secretaria')->group(function () {
+        Route::get('documentos-escolares', [DocumentoEscolarController::class, 'index'])
+            ->name('documentos-escolares.index');
+        Route::get('documentos-escolares/{matricula}/declaracao-notas', [DocumentoEscolarController::class, 'declaracaoNotas'])
+            ->name('documentos-escolares.declaracao-notas');
+        Route::get('documentos-escolares/{matricula}/declaracao-frequencia', [DocumentoEscolarController::class, 'declaracaoFrequencia'])
+            ->name('documentos-escolares.declaracao-frequencia');
+        Route::get('documentos-escolares/{matricula}/certificado', [DocumentoEscolarController::class, 'certificado'])
+            ->name('documentos-escolares.certificado');
+        Route::get('documentos-escolares/{matricula}/boletim', [DocumentoEscolarController::class, 'boletim'])
+            ->name('documentos-escolares.boletim');
+        Route::get('documentos-escolares/{matricula}/cartao', [DocumentoEscolarController::class, 'cartao'])
+            ->name('documentos-escolares.cartao');
+
         Route::post('alunos/renovar-lote', [AlunoController::class, 'renovarLote'])
             ->name('alunos.renovar-lote');
 
         Route::resource('alunos', AlunoController::class);
+        Route::get('alunos/{aluno}/documentos', [AlunoDocumentoController::class, 'index'])
+            ->name('alunos.documentos.index');
+        Route::post('alunos/{aluno}/documentos', [AlunoDocumentoController::class, 'store'])
+            ->name('alunos.documentos.store');
+        Route::get('alunos/{aluno}/documentos/{documento}/download', [AlunoDocumentoController::class, 'download'])
+            ->name('alunos.documentos.download');
+        Route::delete('alunos/{aluno}/documentos/{documento}', [AlunoDocumentoController::class, 'destroy'])
+            ->name('alunos.documentos.destroy');
     });
 
     // ========================================
@@ -175,6 +201,17 @@ Route::middleware('auth')->group(function () {
         Route::get('turmas/{turma}', [TurmaController::class, 'show'])->name('turmas.show');
     });
 
+    Route::middleware('perfil:admin,direcao,secretaria,professor')->group(function () {
+        Route::get('horarios', [HorarioController::class, 'index'])->name('horarios.index');
+        Route::get('horarios/turmas/{turma}/disciplinas', [HorarioController::class, 'disciplinas'])
+            ->name('horarios.disciplinas');
+    });
+
+    Route::middleware('perfil:admin,direcao')->group(function () {
+        Route::post('horarios', [HorarioController::class, 'store'])->name('horarios.store');
+        Route::delete('horarios/{horario}', [HorarioController::class, 'destroy'])->name('horarios.destroy');
+    });
+
     // ========================================
     // NOTAS
     // ========================================
@@ -183,6 +220,10 @@ Route::middleware('auth')->group(function () {
         Route::post('notas', [NotaController::class, 'store'])->name('notas.store');
         
         Route::get('notas/pdf', [NotaController::class, 'exportarPdf'])->name('notas.pdf');
+        Route::get('presencas', [PresencaController::class, 'index'])->name('presencas.index');
+        Route::post('presencas', [PresencaController::class, 'store'])->name('presencas.store');
+        Route::get('presencas/relatorio', [PresencaController::class, 'relatorio'])->name('presencas.relatorio');
+        Route::get('presencas/relatorio/csv', [PresencaController::class, 'exportarRelatorio'])->name('presencas.relatorio.csv');
     });
 
     Route::middleware('perfil:admin,direcao')->patch('notas/{nota}/bloqueio', [NotaController::class, 'toggleBloqueio'])
@@ -199,8 +240,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('perfil:admin,direcao')->group(function () {
         Route::get('pautas/resultado-anual', [PautaController::class, 'resultadoAnual'])
             ->name('pautas.resultado-anual');
-        Route::patch('pautas/matriculas/{matricula}/resultado-anual', [PautaController::class, 'guardarResultadoAnual'])
-            ->name('pautas.resultado-anual.guardar');
+        Route::post('pautas/resultado-anual/confirmar', [PautaController::class, 'confirmarResultadosAnuais'])
+            ->name('pautas.resultado-anual.confirmar');
     });
 
     // ========================================
@@ -208,13 +249,23 @@ Route::middleware('auth')->group(function () {
     // ========================================
     Route::middleware('perfil:admin,direcao,secretaria')->prefix('financeiro')->name('financeiro.')->group(function () {
         Route::get('/', [FinanceiroController::class, 'index'])->name('index');
+        Route::get('/relatorios', [FinanceiroController::class, 'relatorios'])->name('relatorios');
+        Route::get('/relatorios/csv', [FinanceiroController::class, 'exportarRelatorios'])->name('relatorios.csv');
         Route::get('/alunos/{aluno}/extrato', [FinanceiroController::class, 'extratoAluno'])
             ->name('alunos.extrato');
+        Route::get('/alunos/{aluno}/recibo-geral', [FinanceiroController::class, 'reciboGeralAluno'])
+            ->name('alunos.recibo-geral');
         Route::post('/mensalidades', [FinanceiroController::class, 'emitirMensalidades'])->name('mensalidades.emitir');
         Route::post('/mensalidades/{mensalidade}/pagamentos', [FinanceiroController::class, 'registarPagamento'])
             ->name('pagamentos.store');
         Route::post('/despesas', [FinanceiroController::class, 'registarDespesa'])->name('despesas.store');
         Route::get('/pagamentos/{pagamento}/recibo', [FinanceiroController::class, 'recibo'])->name('pagamentos.recibo');
+    });
+
+    Route::middleware('perfil:admin,direcao,secretaria')->group(function () {
+        Route::get('alertas', [AlertaController::class, 'index'])->name('alertas.index');
+        Route::patch('alertas/{alerta}/lido', [AlertaController::class, 'marcarComoLido'])
+            ->name('alertas.lido');
     });
 
     // ========================================

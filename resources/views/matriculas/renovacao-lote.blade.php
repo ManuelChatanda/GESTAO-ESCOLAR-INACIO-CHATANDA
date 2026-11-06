@@ -103,7 +103,8 @@
                                     @php
                                         $aluno = $item['aluno'];
                                         $decisao = $item['decisao'];
-                                        $podeRenovar = $decisao && !in_array($decisao->resultado, ['pendente', 'conclui']);
+                                        $resultado = $decisao['resultado'] ?? 'pendente';
+                                        $podeRenovar = in_array($resultado, ['transita', 'repete'], true);
                                     @endphp
                                     <tr class="{{ !$podeRenovar ? 'table-warning' : '' }}">
                                         <td>
@@ -115,17 +116,20 @@
                                         <td>
                                             @if (!$decisao)
                                                 <span class="badge bg-secondary">Sem decisão</span>
-                                            @elseif ($decisao->resultado === 'transita')
+                                            @elseif ($resultado === 'transita')
                                                 <span class="badge bg-success">Transita</span>
-                                            @elseif ($decisao->resultado === 'repete')
+                                            @elseif ($resultado === 'repete')
                                                 <span class="badge bg-warning text-dark">Repete</span>
-                                            @elseif ($decisao->resultado === 'conclui')
+                                            @elseif ($resultado === 'conclui')
                                                 <span class="badge bg-info">Conclui</span>
                                             @else
                                                 <span class="badge bg-secondary">Pendente</span>
+                                                @if (!empty($decisao['motivo']))
+                                                    <div class="small text-muted">{{ $decisao['motivo'] }}</div>
+                                                @endif
                                             @endif
                                         </td>
-                                        <td>{{ $decisao?->classeSeguinte?->nome ?? '—' }}</td>
+                                        <td>{{ $decisao['classe_destino'] ?? '—' }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>

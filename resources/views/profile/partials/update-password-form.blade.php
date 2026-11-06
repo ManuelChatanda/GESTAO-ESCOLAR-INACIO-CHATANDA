@@ -1,48 +1,48 @@
-<section>
-    <header>
-        <h2 class="text-lg font-medium text-gray-900">
-            {{ __('Update Password') }}
-        </h2>
-
-        <p class="mt-1 text-sm text-gray-600">
-            {{ __('Ensure your account is using a long, random password to stay secure.') }}
-        </p>
+<section class="profile-section" aria-labelledby="profile-password-title">
+    <header class="profile-section-heading">
+        <span class="profile-section-icon profile-section-icon-secure"><i class="bi bi-shield-lock"></i></span>
+        <div>
+            <h2 id="profile-password-title">Segurança da conta</h2>
+            <p>Use uma palavra-passe forte e não reutilizada.</p>
+        </div>
     </header>
 
-    <form method="post" action="{{ route('password.update') }}" class="mt-6 space-y-6">
+    <form method="post" action="{{ route('password.update') }}" class="profile-form">
         @csrf
         @method('put')
 
-        <div>
-            <x-input-label for="update_password_current_password" :value="__('Current Password')" />
-            <x-text-input id="update_password_current_password" name="current_password" type="password" class="mt-1 block w-full" autocomplete="current-password" />
-            <x-input-error :messages="$errors->updatePassword->get('current_password')" class="mt-2" />
-        </div>
-
-        <div>
-            <x-input-label for="update_password_password" :value="__('New Password')" />
-            <x-text-input id="update_password_password" name="password" type="password" class="mt-1 block w-full" autocomplete="new-password" />
-            <x-input-error :messages="$errors->updatePassword->get('password')" class="mt-2" />
-        </div>
-
-        <div>
-            <x-input-label for="update_password_password_confirmation" :value="__('Confirm Password')" />
-            <x-text-input id="update_password_password_confirmation" name="password_confirmation" type="password" class="mt-1 block w-full" autocomplete="new-password" />
-            <x-input-error :messages="$errors->updatePassword->get('password_confirmation')" class="mt-2" />
-        </div>
-
-        <div class="flex items-center gap-4">
-            <x-primary-button>{{ __('Save') }}</x-primary-button>
-
-            @if (session('status') === 'password-updated')
-                <p
-                    x-data="{ show: true }"
-                    x-show="show"
-                    x-transition
-                    x-init="setTimeout(() => show = false, 2000)"
-                    class="text-sm text-gray-600"
-                >{{ __('Saved.') }}</p>
+        <div class="mb-3">
+            <label for="update_password_current_password" class="form-label">Palavra-passe actual</label>
+            <input id="update_password_current_password" name="current_password" type="password"
+                   class="form-control @if ($errors->updatePassword->has('current_password')) is-invalid @endif"
+                   autocomplete="current-password" required>
+            @if ($errors->updatePassword->has('current_password'))
+                <div class="invalid-feedback">{{ $errors->updatePassword->first('current_password') }}</div>
             @endif
+        </div>
+
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label for="update_password_password" class="form-label">Nova palavra-passe</label>
+                <input id="update_password_password" name="password" type="password"
+                       class="form-control @if ($errors->updatePassword->has('password')) is-invalid @endif"
+                       autocomplete="new-password" required>
+                @if ($errors->updatePassword->has('password'))
+                    <div class="invalid-feedback">{{ $errors->updatePassword->first('password') }}</div>
+                @endif
+            </div>
+
+            <div class="col-md-6 mb-3">
+                <label for="update_password_password_confirmation" class="form-label">Confirmar nova palavra-passe</label>
+                <input id="update_password_password_confirmation" name="password_confirmation" type="password"
+                       class="form-control" autocomplete="new-password" required>
+            </div>
+        </div>
+
+        <div class="profile-form-actions">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-key"></i> Actualizar palavra-passe
+            </button>
         </div>
     </form>
 </section>

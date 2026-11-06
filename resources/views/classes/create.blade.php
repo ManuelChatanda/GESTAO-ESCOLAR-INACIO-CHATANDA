@@ -50,9 +50,10 @@
                     </div>
 
                     <div class="col-md-3">
-                        <label class="form-label">Ordem <span class="text-danger">*</span></label>
+                        <label class="form-label">Ordem da classe <span class="text-danger">*</span></label>
                         <input type="number" name="ordem" value="{{ old('ordem', 1) }}"
                                class="form-control" min="1" max="20" required>
+                        <div class="form-text">Use a numeração sequencial: 1.ª Classe = 1, 2.ª = 2, 7.ª = 7.</div>
                     </div>
 
                     <div class="col-md-3">
@@ -71,11 +72,11 @@
 
                 <div class="alert alert-info mt-4 mb-0">
                     <i class="bi bi-info-circle"></i>
-                    <strong>Exemplos comuns:</strong>
+                    <strong>Como preencher:</strong>
                     <ul class="mb-0 mt-2">
-                        <li><strong>1ª a 6ª Classe</strong> → Ensino Primário</li>
-                        <li><strong>7ª a 9ª Classe</strong> → I Ciclo</li>
-                        <li><strong>10ª a 13ª Classe</strong> → II Ciclo</li>
+                        <li>A ordem é o número da classe e permite ao sistema encontrar automaticamente a classe seguinte.</li>
+                        <li>Exemplo: 7.ª Classe = ordem 7; a classe seguinte, 8.ª, deve estar cadastrada com ordem 8.</li>
+                        <li>O nível de ensino (Primário, I Ciclo ou II Ciclo) é selecionado separadamente.</li>
                     </ul>
                 </div>
 

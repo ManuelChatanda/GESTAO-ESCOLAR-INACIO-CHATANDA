@@ -19,6 +19,10 @@ class Kernel extends ConsoleKernel
         $schedule->command('backup:clean --disable-notifications')
             ->dailyAt('23:30')
             ->withoutOverlapping();
+
+        $schedule->command('school:alerts')
+            ->dailyAt('06:00')
+            ->withoutOverlapping();
     }
 
     /**
