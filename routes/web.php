@@ -5,6 +5,7 @@ use App\Http\Controllers\AlunoDocumentoController;
 use App\Http\Controllers\AlertaController;
 use App\Http\Controllers\AnoLectivoController;
 use App\Http\Controllers\AuditoriaController;
+use App\Http\Controllers\AvaliacaoContinuaController;   // ✅ NOVO
 use App\Http\Controllers\ClasseController;
 use App\Http\Controllers\CursoController;
 use App\Http\Controllers\DisciplinaController;
@@ -48,7 +49,6 @@ Route::get('/dashboard', function (\App\Services\FinanceiroService $financeiro) 
     $graficoData = [];
 
     foreach ($classes as $classe) {
-        // Conta alunos ativos cujas turmas pertencem a esta classe
         $count = \App\Models\Matricula::whereHas('turma', function ($query) use ($classe) {
             $query->where('classe_id', $classe->id);
         })->where('estado', 'ativa')->count();
@@ -63,7 +63,7 @@ Route::get('/dashboard', function (\App\Services\FinanceiroService $financeiro) 
     $mensalidadesAbertas = $financeiro->dividasAbertas()
         ->withSum('pagamentos', 'valor_pago')
         ->get(['id', 'valor']);
-    
+
     $totalMensalidadesValorPendenteCentimos = $mensalidadesAbertas->sum(function ($mensalidade) {
         $valorCentimos = (int) round((float) $mensalidade->valor * 100);
         $pagoCentimos = (int) round((float) ($mensalidade->pagamentos_sum_valor_pago ?? 0) * 100);
@@ -72,13 +72,9 @@ Route::get('/dashboard', function (\App\Services\FinanceiroService $financeiro) 
 
     $valorTotalPagoCentimos = (int) round((float) \App\Models\Pagamento::sum('valor_pago') * 100);
 
-    // Calcular a percentagem paga para o centro do gráfico
     $totalGlobal = $valorTotalPagoCentimos + $totalMensalidadesValorPendenteCentimos;
     $percentagemPaga = $totalGlobal > 0 ? round(($valorTotalPagoCentimos / $totalGlobal) * 100) : 0;
 
-    // ==========================================
-    // RETORNO DA VIEW
-    // ==========================================
     return view('dashboard', compact(
         'totalAlunos',
         'totalTurmas',
@@ -155,9 +151,6 @@ Route::middleware('auth')->group(function () {
 
         Route::get('auditoria', [AuditoriaController::class, 'index'])->name('auditoria.index');
 
-        // ========================================
-        // 💰 CONFIGURAR VALORES DAS TAXAS
-        // ========================================
         Route::get('valores', [ValorTaxaController::class, 'index'])->name('valores.index');
         Route::put('valores', [ValorTaxaController::class, 'update'])->name('valores.update');
     });
@@ -218,12 +211,25 @@ Route::middleware('auth')->group(function () {
     Route::middleware('perfil:admin,direcao,professor')->group(function () {
         Route::get('notas', [NotaController::class, 'index'])->name('notas.index');
         Route::post('notas', [NotaController::class, 'store'])->name('notas.store');
-        
+
         Route::get('notas/pdf', [NotaController::class, 'exportarPdf'])->name('notas.pdf');
         Route::get('presencas', [PresencaController::class, 'index'])->name('presencas.index');
         Route::post('presencas', [PresencaController::class, 'store'])->name('presencas.store');
         Route::get('presencas/relatorio', [PresencaController::class, 'relatorio'])->name('presencas.relatorio');
         Route::get('presencas/relatorio/csv', [PresencaController::class, 'exportarRelatorio'])->name('presencas.relatorio.csv');
+    });
+
+    // ========================================
+    // ✅ NOVO — AVALIAÇÕES CONTÍNUAS (MAC)
+    // → admin, direcao, professor
+    // ========================================
+    Route::middleware('perfil:admin,direcao,professor')->group(function () {
+        Route::get('avaliacoes', [AvaliacaoContinuaController::class, 'index'])
+            ->name('avaliacoes.index');
+        Route::post('avaliacoes', [AvaliacaoContinuaController::class, 'store'])
+            ->name('avaliacoes.store');
+        Route::delete('avaliacoes/{avaliacao}', [AvaliacaoContinuaController::class, 'destroy'])
+            ->name('avaliacoes.destroy');
     });
 
     Route::middleware('perfil:admin,direcao')->patch('notas/{nota}/bloqueio', [NotaController::class, 'toggleBloqueio'])
@@ -324,8 +330,8 @@ Route::get('/renovar-licenca', function () {
 })->name('renovar.form');
 
 Route::post('/renovar-licenca', function (\Illuminate\Http\Request $request) {
-    $emailSecreto = 'dono@tandasoft.com'; 
-    $codigoSecreto = 'TC-MASTER-2026'; 
+    $emailSecreto = 'dono@tandasoft.com';
+    $codigoSecreto = 'TC-MASTER-2026';
 
     if ($request->email !== $emailSecreto || $request->codigo !== $codigoSecreto) {
         return back()->withErrors(['codigo' => 'Email ou código secreto inválido.']);
@@ -338,7 +344,7 @@ Route::post('/renovar-licenca', function (\Illuminate\Http\Request $request) {
     $config = \App\Models\Configuracao::first();
     $config->data_expiracao = $request->nova_data;
     $config->save();
-    
+
     return redirect()->route('login')->with('sucesso', 'Sistema renovado com sucesso até ' . \Carbon\Carbon::parse($request->nova_data)->format('d/m/Y'));
 })->name('renovar.store');
 

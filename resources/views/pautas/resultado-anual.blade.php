@@ -49,19 +49,22 @@
     @if ($turmaSelecionada)
         @php
             $totais = $resultadosAlunos->countBy(fn ($aluno) => $aluno['resultado']['resultado']);
+            $ordemDetalhe = (int) ($turmaSelecionada->classe->ordem ?? 0);
+            $exameDetalhe = in_array($ordemDetalhe, [6, 9, 12], true);
         @endphp
+
         <div class="alert alert-info">
             O sistema calcula propostas para a turma toda. A pauta só fica confirmada depois de a Direcção fechar os três
             trimestres de todas as disciplinas e confirmar em lote os casos calculáveis. Os casos pendentes continuam por
-            resolver e não podem ser renovados. Confirme os critérios oficiais antes de validar resultados.
+            resolver e não podem ser renovados.
         </div>
+
         <div class="alert alert-light border">
             <strong>Como ler esta tabela:</strong>
             “Disciplinas que atingiram o mínimo” e “Disciplinas abaixo do mínimo” são <strong>contagens de disciplinas</strong>,
-            não são as notas do aluno. Por exemplo, “8 disciplinas atingiram o mínimo” quer dizer que o mínimo configurado
-            foi alcançado em 8 disciplinas. Abra “Ver avaliações” para consultar os valores/classificações dos três trimestres
-            em cada disciplina. “Pendente” significa que falta informação ou configuração; “Proposta” ainda não é confirmação
-            da Direcção.
+            não são as notas do aluno. Abra “Ver avaliações” para consultar os valores/classificações dos três trimestres
+            em cada disciplina. @if ($exameDetalhe)<em>Esta é uma classe de exame — as colunas MACT3, Exame Nacional e MFED
+            mostram a fórmula ponderada (6ª/9ª: 60% MT3 + 40% Exame; 12ª: 50% MT3 + 50% Exame).</em>@endif
         </div>
 
         <div class="d-flex flex-wrap gap-2 mb-3">
@@ -70,6 +73,7 @@
             <span class="badge text-bg-primary">Alunos com resultado “Conclui”: {{ $totais->get('conclui', 0) }}</span>
             <span class="badge text-bg-warning">Alunos com resultado pendente: {{ $totais->get('pendente', 0) }}</span>
         </div>
+
         @if ($pautasFechadas)
             <form method="POST" action="{{ route('pautas.resultado-anual.confirmar') }}" class="mb-3"
                   onsubmit="return confirm('Confirmar em lote todos os resultados calculáveis desta turma? Os casos pendentes continuarão sem confirmação.');">
@@ -111,15 +115,15 @@
                                 $resultado = $aluno['resultado'];
                                 $rotulos = [
                                     'pendente' => 'Pendente de revisão',
-                                    'transita' => 'Transita',
-                                    'repete' => 'Repete',
-                                    'conclui' => 'Conclui',
+                                    'transita' => 'TRANSITA',
+                                    'repete'   => 'N/TRANSITA',
+                                    'conclui'  => 'Concluído',
                                 ];
                                 $cores = [
                                     'pendente' => 'text-bg-warning',
                                     'transita' => 'text-bg-success',
-                                    'repete' => 'text-bg-danger',
-                                    'conclui' => 'text-bg-primary',
+                                    'repete'   => 'text-bg-danger',
+                                    'conclui'  => 'text-bg-primary',
                                 ];
                             @endphp
                             <tr>
@@ -135,7 +139,7 @@
                                     @elseif ($resultado['resultado'] === 'pendente')
                                         <span class="badge text-bg-warning">Faltam dados/revisão</span>
                                     @else
-                                        <span class="badge text-bg-secondary">Proposta automática — não confirmada</span>
+                                        <span class="badge text-bg-secondary">Calculado</span>
                                     @endif
                                     <span class="badge {{ $cores[$resultado['resultado']] }}">{{ $rotulos[$resultado['resultado']] }}</span>
                                     @if (filled($resultado['motivo'] ?? null))
@@ -155,7 +159,14 @@
                                                         <th>Disciplina</th>
                                                         <th>1.º Trimestre</th>
                                                         <th>2.º Trimestre</th>
-                                                        <th>3.º Trimestre</th>
+                                                        @if ($exameDetalhe)
+                                                            <th>MACT3</th>
+                                                            <th>Exame Nacional</th>
+                                                            <th>MFED</th>
+                                                        @else
+                                                            <th>3.º Trimestre</th>
+                                                            <th>MFD</th>
+                                                        @endif
                                                         <th>Resumo</th>
                                                     </tr>
                                                 </thead>
@@ -163,14 +174,24 @@
                                                     @foreach ($aluno['detalhes'] as $detalhe)
                                                         <tr>
                                                             <td>{{ $detalhe['disciplina'] }}</td>
-                                                            @foreach ($detalhe['valores_trimestrais'] as $valor)
-                                                                <td>{{ $valor ?? 'Sem avaliação' }}</td>
-                                                            @endforeach
+                                                            <td>{{ $detalhe['valores_trimestrais'][0] ?? 'Sem avaliação' }}</td>
+                                                            <td>{{ $detalhe['valores_trimestrais'][1] ?? 'Sem avaliação' }}</td>
+                                                            @if ($exameDetalhe)
+                                                                <td>{{ $detalhe['mact3'] ?? '—' }}</td>
+                                                                <td class="{{ isset($detalhe['exame']) && $detalhe['exame'] !== null && (float) $detalhe['exame'] < 10 ? 'text-danger fw-bold' : '' }}">
+                                                                    {{ $detalhe['exame'] ?? 'Sem exame' }}
+                                                                </td>
+                                                                <td class="{{ isset($detalhe['mfd']) && $detalhe['mfd'] !== null && (float) $detalhe['mfd'] < 10 ? 'text-danger fw-bold' : 'text-success fw-bold' }}">
+                                                                    {{ $detalhe['mfd'] ?? '—' }}
+                                                                </td>
+                                                            @else
+                                                                <td>{{ $detalhe['valores_trimestrais'][2] ?? 'Sem avaliação' }}</td>
+                                                                <td class="{{ isset($detalhe['mfd']) && $detalhe['mfd'] !== null && (float) $detalhe['mfd'] < 10 ? 'text-danger fw-bold' : 'text-success fw-bold' }}">
+                                                                    {{ $detalhe['mfd'] ?? '—' }}
+                                                                </td>
+                                                            @endif
                                                             <td>
-                                                                @if ($detalhe['media_referencia'] !== null)
-                                                                    Média de referência: {{ number_format((float) $detalhe['media_referencia'], 0, ',', '.') }}.
-                                                                @endif
-                                                                {{ $detalhe['situacao'] }}
+                                                                {{ $detalhe['situacao'] ?? '' }}
                                                             </td>
                                                         </tr>
                                                     @endforeach

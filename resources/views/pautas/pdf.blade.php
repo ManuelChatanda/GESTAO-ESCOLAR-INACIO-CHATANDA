@@ -47,6 +47,8 @@
         <tr>
             <td>CLASSE: {{ $turma->classe?->nome ?? '—' }}</td>
             <td>TURMA: {{ $turma->nome }}</td>
+            {{-- ✅ NOVO: Período (Turno) --}}
+            <td>PERÍODO: {{ $turma->turno ?? '—' }}</td>
             <td>ANO LECTIVO: {{ $turma->anoLectivo?->designacao ?? '—' }}</td>
             @if ($turma->curso)
                 <td>CURSO: {{ $turma->curso->nome }}</td>
@@ -63,12 +65,11 @@
                     <th colspan="4">{{ $disciplina->nome }}</th>
                 @endforeach
                 <th rowspan="2" class="result">RESULTADO FINAL</th>
-                <th rowspan="2" class="result">CLASSE DE DESTINO</th>
             </tr>
             <tr>
                 @foreach ($disciplinas as $disciplina)
-                    <th class="grade">T1</th>
-                    <th class="grade">T2</th>
+                    <th class="grade">MT1</th>
+                    <th class="grade">MT2</th>
                     <th class="grade">T3</th>
                     <th class="grade">MFD</th>
                 @endforeach
@@ -78,10 +79,18 @@
             @forelse ($registos as $registo)
                 @php
                     $resultadoAnual = $registo['resultado_anual'];
-                    $resultadoLabel = ucfirst(str_replace('_', ' ', $resultadoAnual['resultado'] ?? 'Pendente'));
-                    $resultadoClasse = ($resultadoAnual['confirmado'] ?? false)
-                        ? (($resultadoAnual['resultado'] ?? null) === 'pendente' ? 'pending' : '')
-                        : 'pending';
+                    $resultadoCodigo = $resultadoAnual['resultado'] ?? 'pendente';
+                    $resultadoLabel = match ($resultadoCodigo) {
+                        'transita', 'conclui' => 'TRANSITA',
+                        'repete' => 'N/TRANSITA',
+                        'pendente' => 'Pendente',
+                        default => ucfirst(str_replace('_', ' ', $resultadoCodigo)),
+                    };
+                    $resultadoClasse = match ($resultadoCodigo) {
+                        'transita', 'conclui' => 'positive',
+                        'repete' => 'negative',
+                        default => 'pending',
+                    };
                 @endphp
                 <tr>
                     <td>{{ $loop->iteration }}</td>
@@ -119,13 +128,12 @@
                         </td>
                     @endforeach
                     <td class="{{ $resultadoClasse }}">
-                        {{ ($resultadoAnual['confirmado'] ?? false) ? '' : 'Proposta: ' }}{{ $resultadoLabel }}
+                        {{ $resultadoLabel }}
                     </td>
-                    <td>{{ $resultadoAnual['classe_destino'] ?? '—' }}</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="{{ 4 + ($disciplinas->count() * 4) }}">Não há matrículas activas nesta turma.</td>
+                    <td colspan="{{ 3 + ($disciplinas->count() * 4) }}">Não há matrículas activas nesta turma.</td>
                 </tr>
             @endforelse
         </tbody>

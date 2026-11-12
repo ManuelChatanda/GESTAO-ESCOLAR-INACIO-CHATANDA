@@ -29,7 +29,6 @@ class NotaController extends Controller
         $utilizador = $request->user();
         $turmasQuery = Turma::with(['classe.nivelEnsino', 'anoLectivo'])->orderBy('nome');
 
-        // ✅ CORRIGIDO: filtra pela coluna da pivô, não por users.id
         if ($utilizador->isProfessor()) {
             $turmasQuery->whereHas('disciplinas', function ($query) use ($utilizador) {
                 $query->where('turma_disciplina_professor.user_id', $utilizador->id);
@@ -47,6 +46,7 @@ class NotaController extends Controller
         if ($request->filled('turma_id')) {
             $turmaSelecionada = (clone $turmasQuery)->whereKey($request->integer('turma_id'))->firstOrFail();
             $criterios = $this->criteriosDaTurma($turmaSelecionada, $calculadora);
+
             if ($utilizador->isProfessor()) {
                 $disciplinas = $turmaSelecionada->disciplinas()
                     ->wherePivot('user_id', $utilizador->id)
@@ -62,6 +62,10 @@ class NotaController extends Controller
                 abort_unless($disciplinas->contains('id', $request->integer('disciplina_id')), 403);
 
                 if ($request->filled('periodo')) {
+                    // ✅ Correção: cast explícito para string (evita Stringable na query)
+                    $periodo      = (string) $request->input('periodo');
+                    $disciplinaId = $request->integer('disciplina_id');
+
                     $matriculas = Matricula::with('aluno')
                         ->where('turma_id', $turmaSelecionada->id)
                         ->where('ano_lectivo_id', $turmaSelecionada->ano_lectivo_id)
@@ -70,13 +74,14 @@ class NotaController extends Controller
                         ->get();
 
                     $notas = Nota::whereIn('matricula_id', $matriculas->pluck('id'))
-                        ->where('disciplina_id', $request->integer('disciplina_id'))
-                        ->where('periodo', $request->string('periodo'))
+                        ->where('disciplina_id', $disciplinaId)
+                        ->where('periodo', $periodo)   // ← string nativa
                         ->get()
                         ->keyBy('matricula_id');
+
                     $pautaBloqueada = PautaFechamento::where('turma_id', $turmaSelecionada->id)
-                        ->where('disciplina_id', $request->integer('disciplina_id'))
-                        ->where('periodo', $request->string('periodo'))
+                        ->where('disciplina_id', $disciplinaId)
+                        ->where('periodo', $periodo)   // ← string nativa
                         ->value('bloqueado') ?? false;
                 }
             }
@@ -103,6 +108,8 @@ class NotaController extends Controller
             'notas.*' => ['array'],
         ]);
 
+        $dados['periodo'] = (string) $dados['periodo']; // ✅ garantir string nativa
+
         $turma = $this->turmaAutorizada($request, $dados['turma_id']);
         $criterios = $this->criteriosDaTurma($turma, $calculadora);
         $camposQualitativos = [
@@ -119,13 +126,14 @@ class NotaController extends Controller
             }
             $regrasNotas['notas.*.apreciacao_descritiva'] = ['nullable', 'string', 'max:2000'];
         } else {
-            foreach (['mac', 'prova_professor', 'prova_trimestral', 'exame'] as $campo) {
+            foreach (['prova_professor', 'prova_trimestral', 'exame'] as $campo) {
                 $regrasNotas["notas.*.{$campo}"] = [
                     'nullable',
                     'numeric',
                     "between:{$criterios['minimo']},{$criterios['maximo']}",
                 ];
             }
+            $regrasNotas['notas.*.mac'] = ['nullable', 'numeric', "between:{$criterios['minimo']},{$criterios['maximo']}"];
             $regrasNotas['notas.*.apreciacao_descritiva'] = ['nullable', 'string', 'max:2000'];
         }
         $request->validate($regrasNotas);
@@ -199,10 +207,17 @@ class NotaController extends Controller
                     abort(422, 'Indica a classificação qualitativa do trimestre para cada aluno avaliado.');
                 }
 
+                // AJUSTE 2 — preservar MAC quando não vier no POST
+                $macFinal = $criterios['qualitativo']
+                    ? $nota->mac
+                    : (array_key_exists('mac', $valores) && $valores['mac'] !== ''
+                        ? $valores['mac']
+                        : $nota->mac);
+
                 $media = $criterios['qualitativo']
                     ? null
                     : $calculadora->mediaPeriodo(
-                        $this->notaOpcional($valores, 'mac'),
+                        $macFinal !== null ? (float) $macFinal : null,
                         $this->notaOpcional($valores, 'prova_professor'),
                         $this->notaOpcional($valores, 'prova_trimestral')
                     );
@@ -212,7 +227,7 @@ class NotaController extends Controller
 
                 $nota->fill([
                     'ano_lectivo_id' => $turma->ano_lectivo_id,
-                    'mac' => $criterios['qualitativo'] ? $nota->mac : ($valores['mac'] ?? null),
+                    'mac' => $macFinal,
                     'prova_professor' => $criterios['qualitativo'] ? $nota->prova_professor : ($valores['prova_professor'] ?? null),
                     'prova_trimestral' => $criterios['qualitativo'] ? $nota->prova_trimestral : ($valores['prova_trimestral'] ?? null),
                     'exame' => $criterios['qualitativo'] ? $nota->exame : ($valores['exame'] ?? null),
@@ -279,6 +294,7 @@ class NotaController extends Controller
             'periodo' => ['required', Rule::in(self::PERIODOS)],
             'bloqueado' => ['required', 'boolean'],
         ]);
+        $dados['periodo'] = (string) $dados['periodo']; // ✅
 
         $turma = $this->turmaAutorizada($request, $dados['turma_id']);
         $disciplina = $this->disciplinasCurriculares($turma)
@@ -307,9 +323,6 @@ class NotaController extends Controller
         );
     }
 
-    /**
-     * Gerar o PDF da Mini-Pauta.
-     */
     public function exportarPdf(Request $request)
     {
         $dados = $request->validate([
@@ -333,7 +346,6 @@ class NotaController extends Controller
                 403
             );
         }
-        
         $matriculas = Matricula::with('aluno')
             ->where('turma_id', $turma->id)
             ->where('ano_lectivo_id', $turma->ano_lectivo_id)
@@ -341,18 +353,32 @@ class NotaController extends Controller
             ->orderBy('id')
             ->get();
 
-        $notas = Nota::whereIn('matricula_id', $matriculas->pluck('id'))
-            ->where('disciplina_id', $disciplina->id)
-            ->where('periodo', $dados['periodo'])
-            ->get()
-            ->keyBy('matricula_id');
-
-        $criterios = $this->criteriosDaTurma($turma, app(CalculadoraNotas::class));
         $periodos = [
             '1_trimestre' => '1.º Trimestre',
             '2_trimestre' => '2.º Trimestre',
             '3_trimestre' => '3.º Trimestre',
         ];
+        $indicePeriodoSelecionado = array_search($dados['periodo'], array_keys($periodos), true);
+        $periodosAteSelecionado = array_slice(
+            array_keys($periodos),
+            0,
+            $indicePeriodoSelecionado + 1
+        );
+
+        $notas = Nota::whereIn('matricula_id', $matriculas->pluck('id'))
+            ->where('disciplina_id', $disciplina->id)
+            ->whereIn('periodo', $periodosAteSelecionado)
+            ->get()
+            ->groupBy('matricula_id')
+            ->map(fn ($notasMatricula) => $notasMatricula->keyBy('periodo'));
+
+        $criterios = $this->criteriosDaTurma($turma, app(CalculadoraNotas::class));
+        
+        // ✅ NOVO: Buscar o professor responsável pela disciplina nesta turma
+        $professor = $turma->professores()
+            ->wherePivot('disciplina_id', $disciplina->id)
+            ->first();
+
         $brasaoPath = resource_path('img/REPU.jpg');
         $brasaoBase64 = file_exists($brasaoPath)
             ? 'data:image/jpeg;base64,'.base64_encode(file_get_contents($brasaoPath))
@@ -361,16 +387,18 @@ class NotaController extends Controller
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdfs.mini-pauta', [
             'turma' => $turma,
             'disciplina' => $disciplina,
+            'professor' => $professor, // ✅ Passar para a view
             'matriculas' => $matriculas,
             'notas' => $notas,
             'criterios' => $criterios,
+            'periodos' => $periodos,
             'periodo' => $dados['periodo'],
             'periodoLabel' => $periodos[$dados['periodo']],
             'escola' => Configuracao::first(),
             'brasaoBase64' => $brasaoBase64,
             'emitidoEm' => now(),
         ]);
-        
+
         $response = $pdf->setPaper('a4', 'landscape')->stream('mini-pauta.pdf');
         $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
         $response->headers->set('Pragma', 'no-cache');
@@ -383,7 +411,6 @@ class NotaController extends Controller
     {
         $query = Turma::query();
 
-        // ✅ CORRIGIDO: filtra pela coluna da pivô, não por users.id
         if ($request->user()->isProfessor()) {
             $query->whereHas('disciplinas', function ($disciplinas) use ($request) {
                 $disciplinas->where('turma_disciplina_professor.user_id', $request->user()->id);

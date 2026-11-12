@@ -1,0 +1,220 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AvaliacaoContinua;
+use App\Models\Disciplina;
+use App\Models\Matricula;
+use App\Models\Nota;
+use App\Models\PautaFechamento;
+use App\Models\Turma;
+use App\Services\CalculadoraNotas;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+
+class AvaliacaoContinuaController extends Controller
+{
+    private const PERIODOS = ['1_trimestre', '2_trimestre', '3_trimestre'];
+
+    public function index(Request $request, CalculadoraNotas $calculadora)
+    {
+        $request->validate([
+            'turma_id'      => ['nullable', 'integer', 'exists:turmas,id'],
+            'disciplina_id' => ['nullable', 'integer', 'exists:disciplinas,id'],
+            'periodo'       => ['nullable', Rule::in(self::PERIODOS)],
+        ]);
+
+        $utilizador = $request->user();
+        $turmasQuery = Turma::with(['classe.nivelEnsino', 'anoLectivo'])->orderBy('nome');
+
+        if ($utilizador->isProfessor()) {
+            $turmasQuery->whereHas('disciplinas', function ($q) use ($utilizador) {
+                $q->where('turma_disciplina_professor.user_id', $utilizador->id);
+            });
+        }
+
+        $turmas = $turmasQuery->get();
+        $turmaSelecionada = null;
+        $disciplinas = collect();
+        $matriculas = collect();
+        $avaliacoesPorMatricula = collect();
+        $macPorMatricula = collect();
+        $pautaBloqueada = false;
+        $criterios = null;
+
+        if ($request->filled('turma_id')) {
+            $turmaSelecionada = (clone $turmasQuery)->whereKey($request->integer('turma_id'))->firstOrFail();
+            $criterios = $calculadora->criterios(
+                $turmaSelecionada->classe->nivelEnsino->nome ?? null,
+                $turmaSelecionada->classe->ordem ? (int) $turmaSelecionada->classe->ordem : null
+            );
+
+            if ($utilizador->isProfessor()) {
+                $disciplinas = $turmaSelecionada->disciplinas()
+                    ->wherePivot('user_id', $utilizador->id)
+                    ->orderBy('nome')
+                    ->get();
+            } else {
+                $disciplinas = $this->disciplinasCurriculares($turmaSelecionada)->orderBy('nome')->get();
+            }
+
+            if ($request->filled('disciplina_id') && $request->filled('periodo')) {
+                abort_unless($disciplinas->contains('id', $request->integer('disciplina_id')), 403);
+
+                $periodo = (string) $request->input('periodo');
+                $disciplinaId = $request->integer('disciplina_id');
+
+                $matriculas = Matricula::with('aluno')
+                    ->where('turma_id', $turmaSelecionada->id)
+                    ->where('ano_lectivo_id', $turmaSelecionada->ano_lectivo_id)
+                    ->where('estado', 'ativa')
+                    ->orderBy('id')
+                    ->get();
+
+                $avaliacoesPorMatricula = AvaliacaoContinua::whereIn('matricula_id', $matriculas->pluck('id'))
+                    ->where('disciplina_id', $disciplinaId)
+                    ->where('periodo', $periodo)
+                    ->orderBy('data_avaliacao')
+                    ->orderBy('id')
+                    ->get()
+                    ->groupBy('matricula_id');
+
+                // Calcular MAC (média simples)
+                $macPorMatricula = $matriculas->mapWithKeys(function (Matricula $m) use ($avaliacoesPorMatricula) {
+                    $avs = $avaliacoesPorMatricula->get($m->id, collect());
+                    if ($avs->isEmpty()) {
+                        return [$m->id => null];
+                    }
+                    // Média simples das notas
+                    return [$m->id => round($avs->avg('nota'))];
+                });
+
+                $pautaBloqueada = PautaFechamento::where('turma_id', $turmaSelecionada->id)
+                    ->where('disciplina_id', $disciplinaId)
+                    ->where('periodo', $periodo)
+                    ->where('bloqueado', true)
+                    ->exists();
+            }
+        }
+
+        return view('avaliacoes.index', compact(
+            'turmas', 'turmaSelecionada', 'disciplinas', 'matriculas',
+            'avaliacoesPorMatricula', 'macPorMatricula', 'pautaBloqueada', 'criterios'
+        ));
+    }
+
+    public function store(Request $request)
+    {
+        // Removemos o 'peso' das regras de validação
+        $dados = $request->validate([
+            'matricula_id'   => ['required', 'integer', 'exists:matriculas,id'],
+            'disciplina_id'  => ['required', 'integer', 'exists:disciplinas,id'],
+            'periodo'        => ['required', Rule::in(self::PERIODOS)],
+            'descricao'      => ['required', 'string', 'max:150'],
+            'tipo'           => ['required', Rule::in(['ficha','trabalho_casa','trabalho_grupo','participacao','oral','pratico','outro'])],
+            'data_avaliacao' => ['required', 'date', 'before_or_equal:today'],
+            'nota'           => ['required', 'numeric', 'min:0', 'max:20'],
+            'observacao'     => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $matricula  = Matricula::with('turma')->findOrFail($dados['matricula_id']);
+        $utilizador = $request->user();
+
+        if ($utilizador->isProfessor()) {
+            abort_unless(
+                $matricula->turma->disciplinas()
+                    ->whereKey($dados['disciplina_id'])
+                    ->wherePivot('user_id', $utilizador->id)
+                    ->exists(),
+                403
+            );
+        }
+
+        $bloqueada = PautaFechamento::where('turma_id', $matricula->turma_id)
+            ->where('disciplina_id', $dados['disciplina_id'])
+            ->where('periodo', (string) $dados['periodo'])
+            ->where('bloqueado', true)
+            ->exists();
+        abort_if($bloqueada, 422, 'Esta pauta está fechada. Não é possível adicionar avaliações.');
+
+        $dados['ano_lectivo_id'] = $matricula->ano_lectivo_id;
+        $dados['lancado_por']    = $utilizador->id;
+        $dados['peso']           = 1; // Forçamos o peso 1 na base de dados para segurança, mas é ignorado na conta
+
+        AvaliacaoContinua::create($dados);
+
+        $this->sincronizarMac(
+            $matricula->id,
+            (int) $dados['disciplina_id'],
+            (string) $dados['periodo'],
+            (int) $matricula->ano_lectivo_id
+        );
+
+        return back()->with('sucesso', 'Avaliação registada e MAC atualizado.');
+    }
+
+    public function destroy(Request $request, AvaliacaoContinua $avaliacao)
+    {
+        $utilizador = $request->user();
+        abort_unless($utilizador->isDirecao() || $utilizador->isProfessor(), 403);
+
+        abort_if($avaliacao->bloqueado, 422, 'Esta avaliação está bloqueada.');
+
+        $matriculaId  = (int) $avaliacao->matricula_id;
+        $disciplinaId = (int) $avaliacao->disciplina_id;
+        $periodo      = (string) $avaliacao->periodo;
+        $anoLectivoId = (int) $avaliacao->ano_lectivo_id;
+
+        $avaliacao->delete();
+
+        $this->sincronizarMac($matriculaId, $disciplinaId, $periodo, $anoLectivoId);
+
+        return back()->with('sucesso', 'Avaliação removida e MAC atualizado.');
+    }
+
+    private function sincronizarMac(int $matriculaId, int $disciplinaId, string $periodo, int $anoLectivoId): void
+    {
+        $avaliacoes = AvaliacaoContinua::where('matricula_id', $matriculaId)
+            ->where('disciplina_id', $disciplinaId)
+            ->where('periodo', $periodo)
+            ->get();
+
+        $nota = Nota::firstOrNew([
+            'matricula_id'  => $matriculaId,
+            'disciplina_id' => $disciplinaId,
+            'periodo'       => $periodo,
+        ]);
+
+        if ($avaliacoes->isEmpty()) {
+            $nota->mac = null;
+        } else {
+            // Média Simples em vez de Ponderada
+            $nota->mac = round($avaliacoes->avg('nota'));
+        }
+
+        $nota->ano_lectivo_id = $anoLectivoId;
+
+        if ($nota->mac !== null && $nota->prova_professor !== null && $nota->prova_trimestral !== null) {
+            $nota->media_final = round(
+                ((float) $nota->mac + (float) $nota->prova_professor + (float) $nota->prova_trimestral) / 3
+            );
+        } else {
+            $nota->media_final = null;
+        }
+
+        $nota->save();
+    }
+
+    private function disciplinasCurriculares(Turma $turma)
+    {
+        $q = Disciplina::where('classe_id', $turma->classe_id);
+
+        if ($turma->curso_id) {
+            $q->where(fn ($x) => $x->whereNull('curso_id')->orWhere('curso_id', $turma->curso_id));
+        } else {
+            $q->whereNull('curso_id');
+        }
+
+        return $q;
+    }
+}
