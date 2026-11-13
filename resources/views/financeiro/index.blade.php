@@ -8,7 +8,6 @@
             'deposito' => 'Depósito',
         ];
     @endphp
-    
 
     <div class="finance-heading">
         <div>
@@ -92,6 +91,13 @@
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     @endif
+    @if (session('erro'))
+        <div class="alert alert-warning alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+            {{ session('erro') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    @endif
     @if ($errors->any())
         <div class="alert alert-danger">
             @foreach ($errors->all() as $erro)<div>{{ $erro }}</div>@endforeach
@@ -145,226 +151,476 @@
         </div>
     @endif
 
+    {{-- ============================================================= --}}
+    {{-- 1. COBRANÇAS E RECEBIMENTOS — AGRUPADAS POR TURMA → ALUNO   --}}
+    {{-- ============================================================= --}}
     <section id="cobrancas" class="mb-4">
         <div class="mb-3">
             <h3 class="fs-5 mb-1">1. Cobranças e recebimentos</h3>
             <p class="text-muted small mb-0">
-                Primeiro emita as mensalidades. Para receber, localize o aluno na tabela e escolha
-                <strong>Registar recebimento</strong>. Pode lançar o pagamento total ou parcial.
+                Primeiro emita as mensalidades. Para receber, expanda o aluno e escolha
+                <strong>Registar recebimento</strong> em cada cobrança.
             </p>
         </div>
-    
-    <div class="card mb-4">
-        <div class="card-header"><strong>Emitir cobranças mensais</strong></div>
-        <div class="card-body">
-            <form method="POST" action="{{ route('financeiro.mensalidades.emitir') }}" class="row g-3">
-                @csrf
-                <div class="col-md-4">
-                    <label class="form-label">Turma activa</label>
-                    <select class="form-select" id="turma_id" name="turma_id" required>
-                        <option value="">Seleciona a turma</option>
-                        @foreach ($turmas as $turma)
-                            <option value="{{ $turma->id }}">{{ $turma->nome }} ({{ $turma->classe->nome ?? '' }})</option>
-                        @endforeach
-                    </select>
-                </div>
 
-                <div class="col-md-4">
-                    <label class="form-label">Aluno (Opcional)</label>
-                    <select class="form-select" id="matricula_id" name="matricula_id">
-                        <option value="">Todos os alunos da turma</option>
-                        {{-- Preenchido via JavaScript --}}
-                    </select>
-                </div>
-
-                <div class="col-md-2">
-                    <label class="form-label">Ano</label>
-                    <input class="form-control" type="number" name="ano" value="{{ $ano }}" required>
-                </div>
-
-                <div class="col-md-2">
-                    <label class="form-label">Valor (Kz)</label>
-                    <input class="form-control" type="number" name="valor" min="0.01" step="0.01" required>
-                </div>
-
-                <div class="col-md-4">
-                    <label class="form-label">Data de vencimento</label>
-                    <input class="form-control" type="date" name="data_vencimento" value="{{ now()->endOfMonth()->format('Y-m-d') }}" required>
-                </div>
-
-                <div class="col-md-8">
-                    <label class="form-label d-block">Meses a Cobrar</label>
-                    <div class="d-flex flex-wrap gap-2">
-                        @foreach ($meses as $num => $nome)
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" name="meses[]" value="{{ $num }}" id="mes_{{ $num }}">
-                                <label class="form-check-label" for="mes_{{ $num }}">{{ $nome }}</label>
-                            </div>
-                        @endforeach
+        <div class="card mb-4">
+            <div class="card-header"><strong>Emitir cobranças mensais</strong></div>
+            <div class="card-body">
+                <form method="POST" action="{{ route('financeiro.mensalidades.emitir') }}" class="row g-3">
+                    @csrf
+                    <div class="col-md-4">
+                        <label class="form-label">Turma activa</label>
+                        <select class="form-select" id="turma_id" name="turma_id" required>
+                            <option value="">Seleciona a turma</option>
+                            @foreach ($turmas as $turma)
+                                <option value="{{ $turma->id }}">{{ $turma->nome }} ({{ $turma->classe->nome ?? '' }})</option>
+                            @endforeach
+                        </select>
                     </div>
-                </div>
 
-                <div class="col-12">
-                    <button type="submit" class="btn btn-primary">Emitir cobranças</button>
-                </div>
-            </form>
-        </div>
-    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Aluno (Opcional)</label>
+                        <select class="form-select" id="matricula_id" name="matricula_id">
+                            <option value="">Todos os alunos da turma</option>
+                        </select>
+                    </div>
 
-    <div class="card mb-4">
-        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <strong>Mensalidades de {{ $meses[$mes] }} {{ $ano }}</strong>
-            <span class="small text-muted">
-                {{ $mensalidades->total() }} cobrança(s)
-                <span class="d-none d-md-inline">· deslize a tabela para ver todas as colunas.</span>
-            </span>
-        </div>
-        <div class="table-responsive">
-            <table class="table table-striped table-hover align-middle mb-0 finance-data-table">
-                <thead>
-                    <tr>
-                        <th>Aluno</th><th>Turma</th><th>Referência</th><th>Vencimento</th><th>Valor</th>
-                        <th>Pago</th><th>Saldo</th><th>Estado</th><th>Acção</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($mensalidades as $mensalidade)
-                        @php
-                            $saldo = $mensalidade->saldo_centimos;
-                            $pago = $financeiro->centimos($mensalidade->pagamentos_sum_valor_pago ?? 0);
-                            $estado = $mensalidade->estado === 'isento' ? 'isento' : ($saldo === 0 ? 'pago' :
-                                ($mensalidade->data_vencimento->lt(today()) ? 'atrasado' : 'pendente'));
-                        @endphp
-                        <tr>
-                            <td>
-                                <a class="finance-student-link" href="{{ route('financeiro.alunos.extrato', $mensalidade->matricula->aluno) }}">
-                                    {{ $mensalidade->matricula->aluno->nome_completo }}
-                                </a>
-                                <div class="small text-muted">{{ $mensalidade->matricula->aluno->numero_matricula }}</div>
-                            </td>
-                            <td>{{ $mensalidade->matricula->turma->nome ?? '—' }}</td>
-                            <td>
-                                {{ $mensalidade->descricao ?? ($meses[$mensalidade->mes] ?? $mensalidade->mes) . ' ' . $mensalidade->ano }}
-                            </td>
-                            <td>{{ $mensalidade->data_vencimento->format('d/m/Y') }}</td>
-                            <td>{{ $formatarAOA($financeiro->centimos($mensalidade->valor)) }}</td>
-                            <td>{{ $formatarAOA($pago) }}</td>
-                            <td class="fw-semibold">{{ $formatarAOA($saldo) }}</td>
-                            <td>
-                                @if ($estado === 'pago')
-                                    <span class="badge text-bg-success">Pago</span>
-                                @elseif ($estado === 'isento')
-                                    <span class="badge text-bg-secondary">Isento</span>
-                                @elseif ($estado === 'atrasado')
-                                    <span class="badge text-bg-danger">Atrasado</span>
-                                @else
-                                    <span class="badge text-bg-warning">Pendente</span>
-                                @endif
-                            </td>
-                            <td>
-                                @if ($saldo > 0 && $estado !== 'isento')
-                                    <details class="finance-payment-details">
-                                        <summary class="btn btn-sm btn-outline-primary">Registar recebimento</summary>
-                                        @include('financeiro.partials.payment-form', ['mensalidade' => $mensalidade, 'saldo' => $saldo])
-                                    </details>
-                                @else
-                                    <span class="text-muted">—</span>
-                                @endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="9">
-                                <div class="directory-empty-state">
-                                    <span><i class="bi bi-search"></i></span>
-                                    <strong>Nenhuma cobrança encontrada para {{ $meses[$mes] }} {{ $ano }}.</strong>
-                                    <p>Experimente alterar o aluno, a turma, o mês ou o tipo de cobrança.</p>
+                    <div class="col-md-2">
+                        <label class="form-label">Ano</label>
+                        <input class="form-control" type="number" name="ano" value="{{ $ano }}" required>
+                    </div>
+
+                    <div class="col-md-2">
+                        <label class="form-label">Valor (Kz)</label>
+                        <input class="form-control" type="number" name="valor" min="0.01" step="0.01" required>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label">Data de vencimento</label>
+                        <input class="form-control" type="date" name="data_vencimento" value="{{ now()->endOfMonth()->format('Y-m-d') }}" required>
+                    </div>
+
+                    <div class="col-md-8">
+                        <label class="form-label d-block">Meses a Cobrar</label>
+                        <div class="d-flex flex-wrap gap-2">
+                            @foreach ($meses as $num => $nome)
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="meses[]" value="{{ $num }}" id="mes_{{ $num }}">
+                                    <label class="form-check-label" for="mes_{{ $num }}">{{ $nome }}</label>
                                 </div>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary">Emitir cobranças</button>
+                    </div>
+                </form>
+            </div>
         </div>
-        <div class="card-footer">{{ $mensalidades->links() }}</div>
-    </div>
+
+        @php
+            $mensalidadesPorTurma = $mensalidades->getCollection()
+                ->groupBy(fn ($m) => $m->matricula->turma_id ?? 0)
+                ->map(function ($itemsTurma) {
+                    $primeira = $itemsTurma->first();
+                    $alunos = $itemsTurma
+                        ->groupBy('matricula_id')
+                        ->map(function ($items) {
+                            $primeira = $items->first();
+                            return [
+                                'aluno' => $primeira->matricula->aluno,
+                                'turma' => $primeira->matricula->turma,
+                                'itens' => $items,
+                                'total_cobrado' => $items->sum(fn ($m) => (float) $m->valor),
+                                'total_pago' => $items->sum(fn ($m) => (float) ($m->pagamentos_sum_valor_pago ?? 0)),
+                                'total_saldo' => $items->sum(fn ($m) => (float) $m->saldo_centimos) / 100,
+                                'tem_atraso' => $items->contains(fn ($m) => $m->data_vencimento->lt(today()) && $m->saldo_centimos > 0 && $m->estado !== 'cancelada'),
+                            ];
+                        })
+                        ->sortBy('aluno.nome_completo');
+
+                    return [
+                        'turma' => $primeira->matricula->turma,
+                        'alunos' => $alunos,
+                        'total_cobrado' => $itemsTurma->sum(fn ($m) => (float) $m->valor),
+                        'total_pago' => $itemsTurma->sum(fn ($m) => (float) ($m->pagamentos_sum_valor_pago ?? 0)),
+                        'total_saldo' => $itemsTurma->sum(fn ($m) => (float) $m->saldo_centimos) / 100,
+                        'total_alunos' => $alunos->count(),
+                        'total_cobrancas' => $itemsTurma->count(),
+                    ];
+                })
+                ->sortBy(fn ($item) => $item['turma']?->nome ?? 'ZZZ');
+        @endphp
+
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <strong>Mensalidades de {{ $meses[$mes] }} {{ $ano }}</strong>
+                <span class="small text-muted">
+                    {{ $mensalidadesPorTurma->count() }} turma(s) · {{ $mensalidades->total() }} cobrança(s)
+                </span>
+            </div>
+            <div class="card-body p-0">
+                @forelse ($mensalidadesPorTurma as $grupoTurma)
+                    <div class="turma-cobranca-header">
+                        <div class="d-flex align-items-center gap-3 flex-grow-1 flex-wrap">
+                            <div class="turma-icon">
+                                <i class="bi bi-mortarboard-fill"></i>
+                            </div>
+                            <div class="flex-grow-1">
+                                <div class="turma-nome">
+                                    {{ $grupoTurma['turma']?->nome ?? 'Sem turma' }}
+                                    @if($grupoTurma['turma']?->classe)
+                                        <span class="text-muted fw-normal">· {{ $grupoTurma['turma']->classe->nome }}</span>
+                                    @endif
+                                </div>
+                                <div class="small text-muted">
+                                    {{ $grupoTurma['total_alunos'] }} aluno(s) · {{ $grupoTurma['total_cobrancas'] }} cobrança(s)
+                                </div>
+                            </div>
+                            <div class="d-flex gap-4 text-end small">
+                                <div>
+                                    <div class="text-muted">Cobrado</div>
+                                    <div class="fw-semibold">{{ number_format($grupoTurma['total_cobrado'], 2, ',', '.') }} Kz</div>
+                                </div>
+                                <div>
+                                    <div class="text-muted">Pago</div>
+                                    <div class="fw-semibold text-success">{{ number_format($grupoTurma['total_pago'], 2, ',', '.') }} Kz</div>
+                                </div>
+                                <div>
+                                    <div class="text-muted">Saldo</div>
+                                    <div class="fw-bold {{ $grupoTurma['total_saldo'] > 0 ? 'text-danger' : 'text-success' }}">
+                                        {{ number_format($grupoTurma['total_saldo'], 2, ',', '.') }} Kz
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    @foreach ($grupoTurma['alunos'] as $grupo)
+                        <details class="aluno-cobranca-grupo">
+                            <summary class="aluno-cobranca-summary">
+                                <div class="d-flex align-items-center gap-3 flex-grow-1 flex-wrap">
+                                    <div class="aluno-avatar">
+                                        {{ strtoupper(mb_substr($grupo['aluno']->nome_completo, 0, 1)) }}
+                                    </div>
+                                    <div class="flex-grow-1">
+                                        <a href="{{ route('financeiro.alunos.extrato', $grupo['aluno']) }}"
+                                           class="aluno-nome" onclick="event.stopPropagation()">
+                                            {{ $grupo['aluno']->nome_completo }}
+                                        </a>
+                                        <div class="small text-muted">
+                                            {{ $grupo['aluno']->numero_matricula }}
+                                            · {{ $grupo['itens']->count() }} cobrança(s)
+                                        </div>
+                                    </div>
+                                    <div class="d-flex gap-3 text-end small">
+                                        <div>
+                                            <div class="text-muted">Cobrado</div>
+                                            <div class="fw-semibold">{{ number_format($grupo['total_cobrado'], 2, ',', '.') }} Kz</div>
+                                        </div>
+                                        <div>
+                                            <div class="text-muted">Pago</div>
+                                            <div class="fw-semibold text-success">{{ number_format($grupo['total_pago'], 2, ',', '.') }} Kz</div>
+                                        </div>
+                                        <div>
+                                            <div class="text-muted">Saldo</div>
+                                            <div class="fw-semibold {{ $grupo['total_saldo'] > 0 ? 'text-danger' : 'text-success' }}">
+                                                {{ number_format($grupo['total_saldo'], 2, ',', '.') }} Kz
+                                            </div>
+                                        </div>
+                                        @if($grupo['tem_atraso'])
+                                            <div class="align-self-center">
+                                                <span class="badge text-bg-danger">Atraso</span>
+                                            </div>
+                                        @endif
+                                    </div>
+                                    <i class="bi bi-chevron-down aluno-cobranca-chevron"></i>
+                                </div>
+                            </summary>
+
+                            <div class="aluno-cobranca-detalhes">
+                                <table class="table table-sm align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Referência</th>
+                                            <th>Vencimento</th>
+                                            <th class="text-end">Valor</th>
+                                            <th class="text-end">Pago</th>
+                                            <th class="text-end">Saldo</th>
+                                            <th class="text-center">Estado</th>
+                                            <th class="text-end">Acção</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($grupo['itens'] as $mensalidade)
+                                            @php
+                                                $saldoItem = $mensalidade->saldo_centimos;
+                                                $pagoItem = $financeiro->centimos($mensalidade->pagamentos_sum_valor_pago ?? 0);
+                                                // ✅ NOVO — verificar cancelada primeiro
+                                                $estadoItem = $mensalidade->estado === 'cancelada' ? 'cancelada'
+                                                    : ($mensalidade->estado === 'isento' ? 'isento'
+                                                    : ($saldoItem === 0 ? 'pago'
+                                                    : ($mensalidade->data_vencimento->lt(today()) ? 'atrasado' : 'pendente')));
+                                            @endphp
+                                            <tr>
+                                                <td>
+                                                    <span class="badge text-bg-light border">
+                                                        {{ (new \App\Models\Mensalidade(['tipo' => $mensalidade->tipo]))->labelTipo() }}
+                                                    </span>
+                                                    <div class="small text-muted">{{ $mensalidade->descricao }}</div>
+                                                </td>
+                                                <td>{{ $mensalidade->data_vencimento->format('d/m/Y') }}</td>
+                                                <td class="text-end">{{ $formatarAOA($financeiro->centimos($mensalidade->valor)) }}</td>
+                                                <td class="text-end">{{ $formatarAOA($pagoItem) }}</td>
+                                                <td class="text-end fw-semibold {{ $estadoItem === 'cancelada' ? 'text-decoration-line-through text-muted' : '' }}">
+                                                    {{ $formatarAOA($saldoItem) }}
+                                                </td>
+                                                <td class="text-center">
+                                                    @if ($estadoItem === 'pago')
+                                                        <span class="badge text-bg-success">Pago</span>
+                                                    @elseif ($estadoItem === 'cancelada')
+                                                        <span class="badge text-bg-secondary">Cancelada</span>
+                                                    @elseif ($estadoItem === 'isento')
+                                                        <span class="badge text-bg-secondary">Isento</span>
+                                                    @elseif ($estadoItem === 'atrasado')
+                                                        <span class="badge text-bg-danger">Atrasado</span>
+                                                    @else
+                                                        <span class="badge text-bg-warning">Pendente</span>
+                                                    @endif
+                                                </td>
+                                                <td class="text-end">
+                                                    {{-- ✅ NOVO — Cancelar cobrança --}}
+                                                    @if ($estadoItem === 'cancelada')
+                                                        <span class="text-muted small">—</span>
+                                                    @elseif ($saldoItem > 0 && $estadoItem !== 'isento')
+                                                        <div class="d-flex gap-1 justify-content-end">
+                                                            <details class="finance-payment-details">
+                                                                <summary class="btn btn-sm btn-outline-primary">Registar</summary>
+                                                                @include('financeiro.partials.payment-form', ['mensalidade' => $mensalidade, 'saldo' => $saldoItem])
+                                                            </details>
+
+                                                            @if ($pagoItem === 0)
+                                                                <form method="POST"
+                                                                      action="{{ route('financeiro.mensalidades.cancelar', $mensalidade) }}"
+                                                                      onsubmit="return confirm('Cancelar esta cobrança de {{ number_format($mensalidade->valor, 2, ',', '.') }} Kz?\n\nEsta acção não pode ser desfeita.');"
+                                                                      class="d-inline">
+                                                                    @csrf
+                                                                    @method('PATCH')
+                                                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Cancelar cobrança">
+                                                                        <i class="bi bi-x-lg"></i>
+                                                                    </button>
+                                                                </form>
+                                                            @endif
+                                                        </div>
+                                                    @else
+                                                        <span class="text-muted">—</span>
+                                                    @endif
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        </details>
+                    @endforeach
+                @empty
+                    <div class="directory-empty-state p-4">
+                        <span><i class="bi bi-search"></i></span>
+                        <strong>Nenhuma cobrança encontrada para {{ $meses[$mes] }} {{ $ano }}.</strong>
+                        <p>Experimente alterar o aluno, a turma, o mês ou o tipo de cobrança.</p>
+                    </div>
+                @endforelse
+            </div>
+            @if($mensalidades->hasPages())
+                <div class="card-footer">{{ $mensalidades->links() }}</div>
+            @endif
+        </div>
     </section>
 
+    {{-- ============================================================= --}}
+    {{-- 2. DÍVIDAS — AGRUPADAS POR TURMA → ALUNO                     --}}
+    {{-- ============================================================= --}}
     <section id="dividas" class="mb-4">
-    <div class="card mb-4">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <strong>2. Dívidas — todos os períodos</strong>
-            <span class="badge text-bg-danger">{{ $quantidadeEmAberto }} cobrança(s)</span>
-        </div>
-        <div class="table-responsive">
-            <p class="table-scroll-hint mb-0"><i class="bi bi-arrow-left-right"></i> Em ecrãs pequenos, deslize para consultar todas as colunas.</p>
-            <table class="table table-striped table-hover align-middle mb-0 finance-data-table">
-                <thead>
-                    <tr>
-                        <th>Aluno</th><th>Turma</th><th>Referência</th><th>Vencimento</th>
-                        <th>Valor cobrado</th><th>Total pago</th><th>Saldo em dívida</th><th>Estado</th><th>Acções</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($dividasAbertas as $divida)
-                        @php
-                            $saldoDivida = $divida->saldo_centimos;
-                            $pagoDivida = $financeiro->centimos($divida->pagamentos_sum_valor_pago ?? 0);
-                            $vencida = $divida->data_vencimento->lt(today());
-                        @endphp
-                        <tr>
-                            <td>
-                                <a class="finance-student-link" href="{{ route('financeiro.alunos.extrato', $divida->matricula->aluno) }}">
-                                    {{ $divida->matricula->aluno->nome_completo }}
-                                </a>
-                                <div class="small text-muted">{{ $divida->matricula->aluno->numero_matricula }}</div>
-                            </td>
-                            <td>{{ $divida->matricula->turma->nome ?? '—' }}</td>
-                            <td>
-                                {{ $divida->descricao ?? ($meses[$divida->mes] ?? $divida->mes) . ' ' . $divida->ano }}
-                            </td>
-                            <td>{{ $divida->data_vencimento->format('d/m/Y') }}</td>
-                            <td>{{ $formatarAOA($financeiro->centimos($divida->valor)) }}</td>
-                            <td>{{ $formatarAOA($pagoDivida) }}</td>
-                            <td class="fw-semibold text-danger">{{ $formatarAOA($saldoDivida) }}</td>
-                            <td>
-                                @if ($vencida)
-                                    <span class="badge text-bg-danger">Vencida</span>
-                                @else
-                                    <span class="badge text-bg-warning">Por pagar</span>
-                                @endif
-                            </td>
-                            <td>
-                                <details class="finance-payment-details">
-                                    <summary class="btn btn-sm btn-outline-primary">Registar pagamento</summary>
-                                    @include('financeiro.partials.payment-form', ['mensalidade' => $divida, 'saldo' => $saldoDivida])
-                                </details>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="9">
-                                <div class="directory-empty-state">
-                                    <span><i class="bi bi-check-circle"></i></span>
-                                    <strong>
-                                        @if (request('estado_divida') === 'vencidas')
-                                            Não há cobranças vencidas com estes filtros.
-                                        @elseif (request('estado_divida') === 'por_vencer')
-                                            Não há dívidas por vencer com estes filtros.
-                                        @else
-                                            Não há cobranças com saldo em dívida para estes filtros.
-                                        @endif
-                                    </strong>
-                                    <p>As cobranças correspondentes aparecerão aqui quando existirem.</p>
+        @php
+            $dividasPorTurma = $dividasAbertas->getCollection()
+                ->groupBy(fn ($d) => $d->matricula->turma_id ?? 0)
+                ->map(function ($itemsTurma) {
+                    $primeira = $itemsTurma->first();
+                    $alunos = $itemsTurma
+                        ->groupBy('matricula_id')
+                        ->map(function ($items) {
+                            $primeira = $items->first();
+                            return [
+                                'aluno' => $primeira->matricula->aluno,
+                                'turma' => $primeira->matricula->turma,
+                                'itens' => $items,
+                                'total_saldo' => $items->sum(fn ($d) => (float) $d->saldo_centimos) / 100,
+                                'tem_vencida' => $items->contains(fn ($d) => $d->data_vencimento->lt(today())),
+                            ];
+                        })
+                        ->sortByDesc('total_saldo');
+
+                    return [
+                        'turma' => $primeira->matricula->turma,
+                        'alunos' => $alunos,
+                        'total_saldo' => $itemsTurma->sum(fn ($d) => (float) $d->saldo_centimos) / 100,
+                        'total_alunos' => $alunos->count(),
+                        'total_dividas' => $itemsTurma->count(),
+                    ];
+                })
+                ->sortByDesc('total_saldo');
+        @endphp
+
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <strong>2. Dívidas — todos os períodos</strong>
+                <span class="badge text-bg-danger">{{ $quantidadeEmAberto }} cobrança(s) · {{ $dividasPorTurma->count() }} turma(s)</span>
+            </div>
+            <div class="card-body p-0">
+                @forelse ($dividasPorTurma as $grupoTurma)
+                    <div class="turma-cobranca-header turma-cobranca-header-danger">
+                        <div class="d-flex align-items-center gap-3 flex-grow-1 flex-wrap">
+                            <div class="turma-icon turma-icon-danger">
+                                <i class="bi bi-exclamation-triangle-fill"></i>
+                            </div>
+                            <div class="flex-grow-1">
+                                <div class="turma-nome">
+                                    {{ $grupoTurma['turma']?->nome ?? 'Sem turma' }}
+                                    @if($grupoTurma['turma']?->classe)
+                                        <span class="text-muted fw-normal">· {{ $grupoTurma['turma']->classe->nome }}</span>
+                                    @endif
                                 </div>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
+                                <div class="small text-muted">
+                                    {{ $grupoTurma['total_alunos'] }} aluno(s) · {{ $grupoTurma['total_dividas'] }} dívida(s)
+                                </div>
+                            </div>
+                            <div class="d-flex gap-3 text-end small">
+                                <div>
+                                    <div class="text-muted">Saldo em dívida</div>
+                                    <div class="fw-bold text-danger fs-6">{{ number_format($grupoTurma['total_saldo'], 2, ',', '.') }} Kz</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    @foreach ($grupoTurma['alunos'] as $grupo)
+                        <details class="aluno-cobranca-grupo">
+                            <summary class="aluno-cobranca-summary">
+                                <div class="d-flex align-items-center gap-3 flex-grow-1 flex-wrap">
+                                    <div class="aluno-avatar aluno-avatar-danger">
+                                        {{ strtoupper(mb_substr($grupo['aluno']->nome_completo, 0, 1)) }}
+                                    </div>
+                                    <div class="flex-grow-1">
+                                        <a href="{{ route('financeiro.alunos.extrato', $grupo['aluno']) }}"
+                                           class="aluno-nome" onclick="event.stopPropagation()">
+                                            {{ $grupo['aluno']->nome_completo }}
+                                        </a>
+                                        <div class="small text-muted">
+                                            {{ $grupo['aluno']->numero_matricula }}
+                                            · {{ $grupo['itens']->count() }} dívida(s)
+                                        </div>
+                                    </div>
+                                    <div class="d-flex gap-3 text-end small align-items-center">
+                                        <div>
+                                            <div class="text-muted">Saldo em dívida</div>
+                                            <div class="fw-bold text-danger fs-6">{{ number_format($grupo['total_saldo'], 2, ',', '.') }} Kz</div>
+                                        </div>
+                                        @if($grupo['tem_vencida'])
+                                            <span class="badge text-bg-danger">Vencida</span>
+                                        @endif
+                                    </div>
+                                    <i class="bi bi-chevron-down aluno-cobranca-chevron"></i>
+                                </div>
+                            </summary>
+
+                            <div class="aluno-cobranca-detalhes">
+                                <table class="table table-sm align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Referência</th>
+                                            <th>Vencimento</th>
+                                            <th class="text-end">Cobrado</th>
+                                            <th class="text-end">Pago</th>
+                                            <th class="text-end">Saldo</th>
+                                            <th class="text-center">Estado</th>
+                                            <th class="text-end">Acção</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach ($grupo['itens'] as $divida)
+                                            @php
+                                                $saldoItem = $divida->saldo_centimos;
+                                                $pagoItem = $financeiro->centimos($divida->pagamentos_sum_valor_pago ?? 0);
+                                                $vencida = $divida->data_vencimento->lt(today());
+                                            @endphp
+                                            <tr>
+                                                <td>
+                                                    <span class="badge text-bg-light border">
+                                                        {{ (new \App\Models\Mensalidade(['tipo' => $divida->tipo]))->labelTipo() }}
+                                                    </span>
+                                                    <div class="small text-muted">{{ $divida->descricao }}</div>
+                                                </td>
+                                                <td>{{ $divida->data_vencimento->format('d/m/Y') }}</td>
+                                                <td class="text-end">{{ $formatarAOA($financeiro->centimos($divida->valor)) }}</td>
+                                                <td class="text-end">{{ $formatarAOA($pagoItem) }}</td>
+                                                <td class="text-end fw-semibold text-danger">{{ $formatarAOA($saldoItem) }}</td>
+                                                <td class="text-center">
+                                                    @if ($vencida)
+                                                        <span class="badge text-bg-danger">Vencida</span>
+                                                    @else
+                                                        <span class="badge text-bg-warning">Por pagar</span>
+                                                    @endif
+                                                </td>
+                                                <td class="text-end">
+                                                    {{-- ✅ NOVO — Registar + Cancelar nas dívidas --}}
+                                                    <div class="d-flex gap-1 justify-content-end">
+                                                        <details class="finance-payment-details">
+                                                            <summary class="btn btn-sm btn-outline-primary">Registar</summary>
+                                                            @include('financeiro.partials.payment-form', ['mensalidade' => $divida, 'saldo' => $saldoItem])
+                                                        </details>
+
+                                                        @if ($pagoItem === 0)
+                                                            <form method="POST"
+                                                                  action="{{ route('financeiro.mensalidades.cancelar', $divida) }}"
+                                                                  onsubmit="return confirm('Cancelar esta cobrança de {{ number_format($divida->valor, 2, ',', '.') }} Kz?\n\nEsta acção não pode ser desfeita.');"
+                                                                  class="d-inline">
+                                                                @csrf
+                                                                @method('PATCH')
+                                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Cancelar cobrança">
+                                                                    <i class="bi bi-x-lg"></i>
+                                                                </button>
+                                                            </form>
+                                                        @endif
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        </details>
+                    @endforeach
+                @empty
+                    <div class="directory-empty-state p-4">
+                        <span><i class="bi bi-check-circle"></i></span>
+                        <strong>
+                            @if (request('estado_divida') === 'vencidas')
+                                Não há cobranças vencidas com estes filtros.
+                            @elseif (request('estado_divida') === 'por_vencer')
+                                Não há dívidas por vencer com estes filtros.
+                            @else
+                                Não há cobranças com saldo em dívida para estes filtros.
+                            @endif
+                        </strong>
+                        <p>As cobranças correspondentes aparecerão aqui quando existirem.</p>
+                    </div>
+                @endforelse
+            </div>
+            @if($dividasAbertas->hasPages())
+                <div class="card-footer">{{ $dividasAbertas->links() }}</div>
+            @endif
         </div>
-        <div class="card-footer">{{ $dividasAbertas->links() }}</div>
-    </div>
     </section>
 
     <section id="despesas" class="mb-4">
@@ -474,12 +730,110 @@
     </div>
     </section>
 
-    {{-- SCRIPT PARA CARREGAR OS ALUNOS DA TURMA --}}
+    {{-- ESTILOS: agrupamento por turma → aluno --}}
+    <style>
+        .turma-cobranca-header {
+            background: linear-gradient(90deg, #eff6ff 0%, #f8fafc 100%);
+            border-bottom: 2px solid #bfdbfe;
+            border-top: 1px solid #e5e7eb;
+            padding: 14px 20px;
+        }
+        .turma-cobranca-header:first-child { border-top: none; }
+        .turma-cobranca-header-danger {
+            background: linear-gradient(90deg, #fef2f2 0%, #fafafa 100%);
+            border-bottom: 2px solid #fecaca;
+        }
+        .turma-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 10px;
+            background: #3b82f6;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            flex-shrink: 0;
+            box-shadow: 0 2px 6px rgba(59, 130, 246, 0.3);
+        }
+        .turma-icon-danger {
+            background: #ef4444;
+            box-shadow: 0 2px 6px rgba(239, 68, 68, 0.3);
+        }
+        .turma-nome {
+            font-weight: 700;
+            font-size: 1.05rem;
+            color: #0f172a;
+            line-height: 1.2;
+        }
+        .aluno-cobranca-grupo {
+            border-bottom: 1px solid #f1f5f9;
+            background: #fff;
+        }
+        .aluno-cobranca-grupo:last-child { border-bottom: none; }
+        .aluno-cobranca-summary {
+            list-style: none;
+            cursor: pointer;
+            padding: 12px 20px 12px 28px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            transition: background 0.15s ease;
+        }
+        .aluno-cobranca-summary::-webkit-details-marker { display: none; }
+        .aluno-cobranca-summary:hover { background: #f8fafc; }
+        .aluno-cobranca-grupo[open] > .aluno-cobranca-summary {
+            background: #eff6ff;
+            border-bottom: 1px solid #dbeafe;
+        }
+        .aluno-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: #3b82f6;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.95rem;
+            flex-shrink: 0;
+        }
+        .aluno-avatar-danger { background: #ef4444; }
+        .aluno-nome {
+            font-weight: 600;
+            color: #0f172a;
+            text-decoration: none;
+            font-size: 0.95rem;
+        }
+        .aluno-nome:hover { color: #2563eb; text-decoration: underline; }
+        .aluno-cobranca-chevron {
+            transition: transform 0.2s ease;
+            color: #94a3b8;
+            flex-shrink: 0;
+        }
+        .aluno-cobranca-grupo[open] > .aluno-cobranca-summary .aluno-cobranca-chevron {
+            transform: rotate(180deg);
+        }
+        .aluno-cobranca-detalhes {
+            background: #fafbfc;
+            padding: 12px 20px 16px 28px;
+        }
+        .aluno-cobranca-detalhes table {
+            background: #fff;
+            border-radius: 6px;
+            overflow: hidden;
+            border: 1px solid #e5e7eb;
+        }
+    </style>
+
     <script>
     document.addEventListener('DOMContentLoaded', function () {
         const turmaSelect = document.getElementById('turma_id');
         const alunoSelect = document.getElementById('matricula_id');
         const matriculas = @json($matriculasAtivas ?? []);
+
+        if (!turmaSelect || !alunoSelect) return;
 
         turmaSelect.addEventListener('change', function () {
             const turmaId = this.value;

@@ -20,6 +20,7 @@ class Mensalidade extends Model
         'valor',
         'estado',
         'data_vencimento',
+        'documento_emitido_em',   // ✅ NOVO — data em que o pagamento foi usado para emitir o documento
     ];
 
     protected $casts = [
@@ -28,6 +29,7 @@ class Mensalidade extends Model
         'mes' => 'integer',
         'ano' => 'integer',
         'is_adiantamento' => 'boolean',
+        'documento_emitido_em' => 'datetime',   // ✅ NOVO
     ];
 
     public function matricula()
@@ -40,7 +42,6 @@ class Mensalidade extends Model
         return $this->hasMany(Pagamento::class);
     }
 
-    // ─── Atributos calculados ───
     public function getTotalPagoAttribute(): float
     {
         return (float) $this->pagamentos()->sum('valor_pago');
@@ -51,7 +52,6 @@ class Mensalidade extends Model
         return (float) ($this->valor - $this->total_pago);
     }
 
-    // ─── Scopes ───
     public function scopePropinas($query)
     {
         return $query->where('tipo', 'propina');
@@ -67,6 +67,10 @@ class Mensalidade extends Model
             'transporte',
             'uniforme',
             'renovacao',
+            'certificado',
+            'declaracao_notas',
+            'declaracao_simples',
+            'historico',
         ]);
     }
 
@@ -80,7 +84,22 @@ class Mensalidade extends Model
         return $query->where('is_adiantamento', true);
     }
 
-    // ─── Actualiza estado ───
+    /**
+     * ✅ Documentos cujo pagamento está PAGO mas ainda NÃO foi usado (clicar → emite sem cobrar)
+     */
+    public function scopeDocumentoDisponivel($query)
+    {
+        return $query->where('estado', 'pago')->whereNull('documento_emitido_em');
+    }
+
+    /**
+     * ✅ Documentos cujo pagamento já foi USADO (próxima emissão = segunda via = nova cobrança)
+     */
+    public function scopeDocumentoEmitido($query)
+    {
+        return $query->whereNotNull('documento_emitido_em');
+    }
+
     public function actualizarEstado(): void
     {
         $pago = $this->total_pago;
@@ -96,7 +115,6 @@ class Mensalidade extends Model
         $this->save();
     }
 
-    // ─── Labels ───
     public function labelTipo(): string
     {
         return match ($this->tipo) {
@@ -109,6 +127,9 @@ class Mensalidade extends Model
             'uniforme' => '👕 Uniforme',
             'renovacao' => '🔄 Confirmação',
             'certificado' => '📜 Certificado',
+            'declaracao_notas' => '📄 Declaração (com notas)',
+            'declaracao_simples' => '📄 Declaração (simples)',
+            'historico' => '📚 Histórico Escolar',
             'multa' => '⚠️ Multa',
             default => '📌 Outro',
         };
@@ -123,5 +144,13 @@ class Mensalidade extends Model
             'isento' => '🟢 Isento',
             default => $this->estado,
         };
+    }
+
+    /**
+     * ✅ Verifica se o pagamento deste documento já foi usado para emitir
+     */
+    public function jaFoiEmitido(): bool
+    {
+        return $this->documento_emitido_em !== null;
     }
 }

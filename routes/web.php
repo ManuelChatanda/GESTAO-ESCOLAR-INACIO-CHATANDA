@@ -5,7 +5,7 @@ use App\Http\Controllers\AlunoDocumentoController;
 use App\Http\Controllers\AlertaController;
 use App\Http\Controllers\AnoLectivoController;
 use App\Http\Controllers\AuditoriaController;
-use App\Http\Controllers\AvaliacaoContinuaController;   // ✅ NOVO
+use App\Http\Controllers\AvaliacaoContinuaController;
 use App\Http\Controllers\ClasseController;
 use App\Http\Controllers\CursoController;
 use App\Http\Controllers\DisciplinaController;
@@ -33,17 +33,11 @@ Route::get('/', function () {
 });
 
 Route::get('/dashboard', function (\App\Services\FinanceiroService $financeiro) {
-    // ==========================================
-    // CONTAGENS GERAIS (CARTÕES)
-    // ==========================================
     $totalAlunos = \App\Models\Aluno::count();
     $totalTurmas = \App\Models\Turma::count();
     $totalDisciplinas = \App\Models\Disciplina::count();
     $totalAnosLectivos = \App\Models\AnoLectivo::count();
 
-    // ==========================================
-    // GRÁFICO DE BARRAS: ALUNOS POR CLASSE
-    // ==========================================
     $classes = \App\Models\Classe::orderBy('ordem')->get();
     $graficoLabels = [];
     $graficoData = [];
@@ -57,9 +51,6 @@ Route::get('/dashboard', function (\App\Services\FinanceiroService $financeiro) 
         $graficoData[] = $count;
     }
 
-    // ==========================================
-    // GRÁFICO CIRCULAR: FINANCEIRO
-    // ==========================================
     $mensalidadesAbertas = $financeiro->dividasAbertas()
         ->withSum('pagamentos', 'valor_pago')
         ->get(['id', 'valor']);
@@ -90,13 +81,13 @@ Route::get('/dashboard', function (\App\Services\FinanceiroService $financeiro) 
 
 Route::middleware('auth')->group(function () {
 
-    // Perfil do utilizador (Breeze)
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     // ========================================
-    // ALUNOS → admin, direcao, secretaria
+    // ALUNOS + DOCUMENTOS ESCOLARES
+    // → admin, direcao, secretaria
     // ========================================
     Route::middleware('perfil:admin,direcao,secretaria')->group(function () {
         Route::get('documentos-escolares', [DocumentoEscolarController::class, 'index'])
@@ -158,7 +149,6 @@ Route::middleware('auth')->group(function () {
     // ========================================
     // TURMAS
     // ========================================
-
     Route::middleware('perfil:admin,direcao')->group(function () {
         Route::get('turmas/create', [TurmaController::class, 'create'])->name('turmas.create');
         Route::post('turmas', [TurmaController::class, 'store'])->name('turmas.store');
@@ -219,10 +209,6 @@ Route::middleware('auth')->group(function () {
         Route::get('presencas/relatorio/csv', [PresencaController::class, 'exportarRelatorio'])->name('presencas.relatorio.csv');
     });
 
-    // ========================================
-    // ✅ NOVO — AVALIAÇÕES CONTÍNUAS (MAC)
-    // → admin, direcao, professor
-    // ========================================
     Route::middleware('perfil:admin,direcao,professor')->group(function () {
         Route::get('avaliacoes', [AvaliacaoContinuaController::class, 'index'])
             ->name('avaliacoes.index');
@@ -255,8 +241,17 @@ Route::middleware('auth')->group(function () {
     // ========================================
     Route::middleware('perfil:admin,direcao,secretaria')->prefix('financeiro')->name('financeiro.')->group(function () {
         Route::get('/', [FinanceiroController::class, 'index'])->name('index');
+
+        // ✅ NOVO — Dashboard financeiro dedicado
+        Route::get('/dashboard', [FinanceiroController::class, 'dashboard'])->name('dashboard');
+
         Route::get('/relatorios', [FinanceiroController::class, 'relatorios'])->name('relatorios');
         Route::get('/relatorios/csv', [FinanceiroController::class, 'exportarRelatorios'])->name('relatorios.csv');
+
+        // ✅ NOVO — Totais por tipo de cobrança
+        Route::get('/por-tipo', [FinanceiroController::class, 'porTipo'])->name('por-tipo');
+        Route::get('/por-tipo/csv', [FinanceiroController::class, 'porTipoCsv'])->name('por-tipo.csv');
+
         Route::get('/alunos/{aluno}/extrato', [FinanceiroController::class, 'extratoAluno'])
             ->name('alunos.extrato');
         Route::get('/alunos/{aluno}/recibo-geral', [FinanceiroController::class, 'reciboGeralAluno'])
@@ -264,6 +259,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/mensalidades', [FinanceiroController::class, 'emitirMensalidades'])->name('mensalidades.emitir');
         Route::post('/mensalidades/{mensalidade}/pagamentos', [FinanceiroController::class, 'registarPagamento'])
             ->name('pagamentos.store');
+
+        // ✅ NOVO — Cancelar cobrança
+        Route::patch('/mensalidades/{mensalidade}/cancelar', [FinanceiroController::class, 'cancelarCobranca'])
+            ->name('mensalidades.cancelar');
+
         Route::post('/despesas', [FinanceiroController::class, 'registarDespesa'])->name('despesas.store');
         Route::get('/pagamentos/{pagamento}/recibo', [FinanceiroController::class, 'recibo'])->name('pagamentos.recibo');
     });

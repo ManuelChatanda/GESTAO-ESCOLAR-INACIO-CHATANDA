@@ -474,9 +474,20 @@
 
                         @if(in_array(Auth::user()->perfil, ['admin', 'direcao', 'secretaria']))
                             <li class="nav-header">Financeiro e acompanhamento</li>
+
+                            {{-- ✅ NOVO: Dashboard financeiro dedicado --}}
+                            <li class="nav-item">
+                                <a href="{{ route('financeiro.dashboard') }}"
+                                   class="nav-link sidebar-link {{ request()->routeIs('financeiro.dashboard') ? 'active' : '' }}"
+                                   style="--cor:#22c55e">
+                                    <i class="nav-icon bi bi-graph-up-arrow"></i>
+                                    <p>Dashboard financeiro</p>
+                                </a>
+                            </li>
+
                             <li class="nav-item">
                                 <a href="{{ route('financeiro.index') }}"
-                                   class="nav-link sidebar-link {{ request()->routeIs('financeiro.*') && !request()->routeIs('financeiro.relatorios*') ? 'active' : '' }}"
+                                   class="nav-link sidebar-link {{ request()->routeIs('financeiro.index') || (request()->routeIs('financeiro.*') && !request()->routeIs('financeiro.dashboard') && !request()->routeIs('financeiro.relatorios*') && !request()->routeIs('financeiro.por-tipo*')) ? 'active' : '' }}"
                                    style="--cor:#f87171">
                                     <i class="nav-icon bi bi-cash-coin"></i>
                                     <p>Cobranças e pagamentos</p>
@@ -488,6 +499,14 @@
                                    style="--cor:#fb923c">
                                     <i class="nav-icon bi bi-bar-chart-line"></i>
                                     <p>Relatórios financeiros</p>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a href="{{ route('financeiro.por-tipo') }}"
+                                   class="nav-link sidebar-link {{ request()->routeIs('financeiro.por-tipo*') ? 'active' : '' }}"
+                                   style="--cor:#8b5cf6">
+                                    <i class="nav-icon bi bi-pie-chart-fill"></i>
+                                    <p>Totais por tipo</p>
                                 </a>
                             </li>
                             <li class="nav-item">

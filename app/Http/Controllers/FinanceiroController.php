@@ -75,7 +75,6 @@ class FinanceiroController extends Controller
         $inicio = sprintf('%04d-%02d-01', $ano, $mes);
         $fim = Carbon::parse($inicio)->endOfMonth()->toDateString();
 
-        // Total recebido (respeitando o filtro)
         $totalRecebidoCentimos = $financeiro->centimos(
             Pagamento::whereBetween('data_pagamento', [$inicio, $fim])
                 ->when($tipoFiltro === 'propina', fn($q) => $q->whereHas('mensalidade', fn($m) => $m->where('tipo', 'propina')))
@@ -88,10 +87,10 @@ class FinanceiroController extends Controller
             Despesa::whereBetween('data_despesa', [$inicio, $fim])->sum('valor')
         );
 
-        // Dívidas em aberto (respeitando o filtro)
         $abertas = $financeiro->dividasAbertas()
             ->when($tipoFiltro === 'propina', fn($q) => $q->where('tipo', 'propina'))
             ->when($tipoFiltro === 'taxa', fn($q) => $q->where('tipo', '!=', 'propina'))
+            ->where('estado', '!=', 'cancelada') // ✅ NOVO — canceladas não entram na dívida
             ->where($filtrarAlunoETurma)
             ->where($filtrarEstadoDivida)
             ->withSum('pagamentos', 'valor_pago')
@@ -107,7 +106,6 @@ class FinanceiroController extends Controller
             fn (Mensalidade $mensalidade) => $mensalidade->data_vencimento->lt(today())
         )->count();
 
-        // Lista de mensalidades do mês (respeitando o filtro)
         $mensalidades = Mensalidade::with(['matricula.aluno', 'matricula.turma.classe'])
             ->when($tipoFiltro === 'propina', fn($q) => $q->where('tipo', 'propina'))
             ->when($tipoFiltro === 'taxa', fn($q) => $q->where('tipo', '!=', 'propina'))
@@ -116,37 +114,42 @@ class FinanceiroController extends Controller
             ->where('mes', $mes)
             ->where('ano', $ano)
             ->orderBy('data_vencimento')
-            ->paginate(20, ['*'], 'mensalidades')
+            ->paginate(100, ['*'], 'mensalidades')
             ->withQueryString();
-            
+
         foreach ($mensalidades as $mensalidade) {
-            $mensalidade->saldo_centimos = $financeiro->saldoCentimos(
-                $mensalidade->valor,
-                $mensalidade->pagamentos_sum_valor_pago ?? 0
-            );
+            // ✅ NOVO — cancelada tem saldo 0
+            $mensalidade->saldo_centimos = $mensalidade->estado === 'cancelada'
+                ? 0
+                : $financeiro->saldoCentimos(
+                    $mensalidade->valor,
+                    $mensalidade->pagamentos_sum_valor_pago ?? 0
+                );
         }
 
-        // Lista de dívidas abertas (respeitando o filtro)
         $dividasAbertas = $financeiro->dividasAbertas()
             ->when($tipoFiltro === 'propina', fn($q) => $q->where('tipo', 'propina'))
             ->when($tipoFiltro === 'taxa', fn($q) => $q->where('tipo', '!=', 'propina'))
+            ->where('estado', '!=', 'cancelada') // ✅ NOVO
             ->where($filtrarAlunoETurma)
             ->where($filtrarEstadoDivida)
             ->with(['matricula.aluno', 'matricula.turma.classe'])
             ->withSum('pagamentos', 'valor_pago')
             ->orderBy('data_vencimento')
             ->orderBy('id')
-            ->paginate(20, ['*'], 'dividas')
+            ->paginate(100, ['*'], 'dividas')
             ->withQueryString();
-            
+
         foreach ($dividasAbertas as $divida) {
-            $divida->saldo_centimos = $financeiro->saldoCentimos(
-                $divida->valor,
-                $divida->pagamentos_sum_valor_pago ?? 0
-            );
+            // ✅ NOVO — cancelada tem saldo 0
+            $divida->saldo_centimos = $divida->estado === 'cancelada'
+                ? 0
+                : $financeiro->saldoCentimos(
+                    $divida->valor,
+                    $divida->pagamentos_sum_valor_pago ?? 0
+                );
         }
 
-        // ✅ NOVO: Enviar a lista de alunos para o JavaScript do formulário
         $matriculasAtivas = Matricula::with('aluno')->where('estado', 'ativa')->get();
 
         return view('financeiro.index', [
@@ -177,7 +180,7 @@ class FinanceiroController extends Controller
                 ->whereBetween('data_despesa', [$inicio, $fim])
                 ->orderByDesc('data_despesa')->orderByDesc('id')->limit(10)->get(),
             'turmas' => Turma::with(['classe', 'anoLectivo'])->orderBy('nome')->get(),
-            'matriculasAtivas' => $matriculasAtivas, // ✅ Nova variável
+            'matriculasAtivas' => $matriculasAtivas,
             'financeiro' => $financeiro,
         ]);
     }
@@ -228,21 +231,23 @@ class FinanceiroController extends Controller
             foreach ($mensalidades as $mensalidade) {
                 $valorCentimos = $financeiro->centimos($mensalidade->valor);
                 $pagoCentimos = $financeiro->centimos($mensalidade->pagamentos_sum_valor_pago ?? 0);
-                $saldoCentimos = $mensalidade->estado === 'isento'
+                $saldoCentimos = in_array($mensalidade->estado, ['isento', 'cancelada'])
                     ? 0
                     : $financeiro->saldoCentimos($mensalidade->valor, $mensalidade->pagamentos_sum_valor_pago ?? 0);
 
                 $mensalidade->pago_centimos = $pagoCentimos;
                 $mensalidade->saldo_centimos = $saldoCentimos;
-                $mensalidade->estado_extrato = $mensalidade->estado === 'isento'
-                    ? 'isento'
-                    : ($saldoCentimos === 0
-                        ? 'pago'
-                        : ($mensalidade->data_vencimento->lt(today())
-                            ? 'atrasado'
-                            : ($pagoCentimos > 0 ? 'parcial' : 'pendente')));
+                $mensalidade->estado_extrato = $mensalidade->estado === 'cancelada'
+                    ? 'cancelada'
+                    : ($mensalidade->estado === 'isento'
+                        ? 'isento'
+                        : ($saldoCentimos === 0
+                            ? 'pago'
+                            : ($mensalidade->data_vencimento->lt(today())
+                                ? 'atrasado'
+                                : ($pagoCentimos > 0 ? 'parcial' : 'pendente'))));
 
-                if ($mensalidade->estado !== 'isento') {
+                if (! in_array($mensalidade->estado, ['isento', 'cancelada'])) {
                     $totalCobradoCentimos += $valorCentimos;
                     $saldoEmAbertoCentimos += $saldoCentimos;
                     $quantidadeAtrasadas += $mensalidade->estado_extrato === 'atrasado' ? 1 : 0;
@@ -344,15 +349,12 @@ class FinanceiroController extends Controller
         ]);
     }
 
-    /**
-     * ✅ ATUALIZADO: Emitir propinas para vários meses e para um aluno específico.
-     */
     public function emitirMensalidades(Request $request, FinanceiroService $financeiro)
     {
         $dados = $request->validate([
             'turma_id' => ['required', 'integer', 'exists:turmas,id'],
             'matricula_id' => ['nullable', 'integer', 'exists:matriculas,id'],
-            'meses' => ['required', 'array', 'min:1'], // ✅ Array de meses
+            'meses' => ['required', 'array', 'min:1'],
             'meses.*' => ['integer', 'between:1,12'],
             'ano' => ['required', 'integer', 'between:2000,2100'],
             'valor' => ['required', 'numeric', 'gt:0', 'decimal:0,2', 'max:99999999'],
@@ -372,12 +374,12 @@ class FinanceiroController extends Controller
 
         DB::transaction(function () use ($matriculas, $dados, $valor, &$emitidas, &$ignoradas) {
             foreach ($matriculas as $matricula) {
-                // Loop para os vários meses
                 foreach ($dados['meses'] as $mes) {
                     $existe = Mensalidade::where('matricula_id', $matricula->id)
                         ->where('tipo', 'propina')
                         ->where('mes', $mes)
                         ->where('ano', $dados['ano'])
+                        ->where('estado', '!=', 'cancelada') // ✅ NOVO — cancelada não bloqueia
                         ->exists();
 
                     if ($existe) {
@@ -423,6 +425,7 @@ class FinanceiroController extends Controller
         DB::transaction(function () use ($mensalidade, $dados, $request, $financeiro) {
             $mensalidade = Mensalidade::whereKey($mensalidade->id)->lockForUpdate()->firstOrFail();
             abort_if($mensalidade->estado === 'isento', 422, 'Não é possível cobrar uma mensalidade isenta.');
+            abort_if($mensalidade->estado === 'cancelada', 422, 'Não é possível cobrar uma mensalidade cancelada.');
 
             $totalPago = $mensalidade->pagamentos()->sum('valor_pago');
             $saldo = $financeiro->saldoCentimos($mensalidade->valor, $totalPago);
@@ -444,14 +447,8 @@ class FinanceiroController extends Controller
             ]);
         });
 
-        if ($mensalidade->matricula_id) {
-            return redirect()
-                ->route('matriculas.show', $mensalidade->matricula_id)
-                ->with('sucesso', 'Pagamento registado; o saldo foi atualizado.');
-        }
-
         return redirect()
-            ->route('financeiro.index', ['mes' => $mensalidade->mes, 'ano' => $mensalidade->ano])
+            ->back()
             ->with('sucesso', 'Pagamento registado; o saldo foi atualizado.');
     }
 
@@ -466,11 +463,6 @@ class FinanceiroController extends Controller
             'referencia' => ['nullable', 'string', 'max:255'],
         ]);
 
-
-
-
-
-        
         $dados['registado_por'] = $request->user()->id;
         Despesa::create($dados);
 
@@ -567,6 +559,7 @@ class FinanceiroController extends Controller
         $mensalidadesQuery = Mensalidade::query()
             ->whereBetween('data_vencimento', [$filtros['data_inicio'], $filtros['data_fim']])
             ->where('estado', '!=', 'isento')
+            ->where('estado', '!=', 'cancelada')
             ->when($filtros['tipo'] ?? null, fn ($query, $tipo) => $query->where('tipo', $tipo === 'taxa' ? '!=' : '=', 'propina'))
             ->whereHas('matricula', $aplicarFiltrosMatricula);
 
@@ -614,5 +607,214 @@ class FinanceiroController extends Controller
             'despesasPorCategoria' => $despesas->groupBy('categoria'),
             'financeiro' => $financeiro,
         ];
+    }
+
+    // ========================================================
+    // ✅ TOTAIS POR TIPO DE COBRANÇA
+    // ========================================================
+
+    public function porTipo(Request $request)
+    {
+        $anos = \App\Models\AnoLectivo::orderByDesc('data_inicio')->get();
+        $anoSelecionado = $request->input('ano_lectivo_id')
+            ?? \App\Models\AnoLectivo::where('ativo', true)->value('id');
+
+        $totais = \App\Models\Mensalidade::query()
+            ->where('estado', '!=', 'cancelada') // ✅ NOVO
+            ->when($anoSelecionado, function ($q) use ($anoSelecionado) {
+                $q->whereHas('matricula', fn ($m) => $m->where('ano_lectivo_id', $anoSelecionado));
+            })
+            ->withSum('pagamentos', 'valor_pago')
+            ->get()
+            ->groupBy('tipo')
+            ->map(function ($items, $tipo) {
+                $cobrado  = (float) $items->sum('valor');
+                $recebido = (float) $items->sum('pagamentos_sum_valor_pago');
+                $pendente = max(0, $cobrado - $recebido);
+
+                return [
+                    'tipo'       => $tipo,
+                    'label'      => (new \App\Models\Mensalidade(['tipo' => $tipo]))->labelTipo(),
+                    'quantidade' => $items->count(),
+                    'cobrado'    => $cobrado,
+                    'recebido'   => $recebido,
+                    'pendente'   => $pendente,
+                ];
+            })
+            ->sortByDesc('recebido')
+            ->values();
+
+        $totalGeral = [
+            'quantidade' => $totais->sum('quantidade'),
+            'cobrado'    => $totais->sum('cobrado'),
+            'recebido'   => $totais->sum('recebido'),
+            'pendente'   => $totais->sum('pendente'),
+        ];
+
+        return view('financeiro.por-tipo', compact('anos', 'anoSelecionado', 'totais', 'totalGeral'));
+    }
+
+    public function porTipoCsv(Request $request)
+    {
+        $anoSelecionado = $request->input('ano_lectivo_id')
+            ?? \App\Models\AnoLectivo::where('ativo', true)->value('id');
+
+        $totais = \App\Models\Mensalidade::query()
+            ->where('estado', '!=', 'cancelada') // ✅ NOVO
+            ->when($anoSelecionado, function ($q) use ($anoSelecionado) {
+                $q->whereHas('matricula', fn ($m) => $m->where('ano_lectivo_id', $anoSelecionado));
+            })
+            ->withSum('pagamentos', 'valor_pago')
+            ->get()
+            ->groupBy('tipo')
+            ->map(function ($items, $tipo) {
+                $cobrado  = (float) $items->sum('valor');
+                $recebido = (float) $items->sum('pagamentos_sum_valor_pago');
+
+                return [
+                    'tipo'       => (new \App\Models\Mensalidade(['tipo' => $tipo]))->labelTipo(),
+                    'quantidade' => $items->count(),
+                    'cobrado'    => $cobrado,
+                    'recebido'   => $recebido,
+                    'pendente'   => max(0, $cobrado - $recebido),
+                ];
+            })
+            ->sortByDesc('recebido')
+            ->values();
+
+        $nomeFicheiro = 'totais-por-tipo-' . ($anoSelecionado ?? 'todos') . '.csv';
+
+        $headers = [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename={$nomeFicheiro}",
+        ];
+
+        return response()->streamDownload(function () use ($totais) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['Tipo', 'Quantidade', 'Cobrado (Kz)', 'Recebido (Kz)', 'Em divida (Kz)']);
+            foreach ($totais as $t) {
+                fputcsv($out, [
+                    $t['tipo'],
+                    $t['quantidade'],
+                    number_format($t['cobrado'], 2, ',', '.'),
+                    number_format($t['recebido'], 2, ',', '.'),
+                    number_format($t['pendente'], 2, ',', '.'),
+                ]);
+            }
+            fclose($out);
+        }, $nomeFicheiro, $headers);
+    }
+
+    // ========================================================
+    // ✅ DASHBOARD FINANCEIRO DEDICADO
+    // ========================================================
+
+    public function dashboard(FinanceiroService $financeiro)
+    {
+        $mes = now()->month;
+        $ano = now()->year;
+        $inicioMes = sprintf('%04d-%02d-01', $ano, $mes);
+        $fimMes = Carbon::parse($inicioMes)->endOfMonth()->toDateString();
+
+        $recebidoMes = Pagamento::whereBetween('data_pagamento', [$inicioMes, $fimMes])->sum('valor_pago');
+        $despesasMes = Despesa::whereBetween('data_despesa', [$inicioMes, $fimMes])->sum('valor');
+        $saldoMes = $recebidoMes - $despesasMes;
+
+        $dividasAbertas = $financeiro->dividasAbertas()
+            ->where('estado', '!=', 'cancelada') // ✅ NOVO
+            ->withSum('pagamentos', 'valor_pago')
+            ->get();
+
+        $saldoEmAbertoCentimos = $dividasAbertas->sum(fn ($m) =>
+            $financeiro->saldoCentimos($m->valor, $m->pagamentos_sum_valor_pago ?? 0)
+        );
+        $quantidadeEmAberto = $dividasAbertas->filter(fn ($m) =>
+            $financeiro->saldoCentimos($m->valor, $m->pagamentos_sum_valor_pago ?? 0) > 0
+        )->count();
+        $quantidadeAtrasadas = $dividasAbertas->filter(fn ($m) =>
+            $financeiro->saldoCentimos($m->valor, $m->pagamentos_sum_valor_pago ?? 0) > 0
+            && $m->data_vencimento->lt(today())
+        )->count();
+
+        $mesesGrafico = [];
+        $receitaGrafico = [];
+        $despesaGrafico = [];
+
+        for ($i = 5; $i >= 0; $i--) {
+            $data = now()->subMonths($i);
+            $inicioMesLoop = $data->copy()->startOfMonth()->toDateString();
+            $fimMesLoop = $data->copy()->endOfMonth()->toDateString();
+
+            $mesesGrafico[] = $data->translatedFormat('M/y');
+            $receitaGrafico[] = (float) Pagamento::whereBetween('data_pagamento', [$inicioMesLoop, $fimMesLoop])->sum('valor_pago');
+            $despesaGrafico[] = (float) Despesa::whereBetween('data_despesa', [$inicioMesLoop, $fimMesLoop])->sum('valor');
+        }
+
+        $topTurmasDivida = $dividasAbertas
+            ->filter(fn ($m) => $financeiro->saldoCentimos($m->valor, $m->pagamentos_sum_valor_pago ?? 0) > 0)
+            ->groupBy(fn ($m) => $m->matricula->turma_id ?? 0)
+            ->map(function ($items) use ($financeiro) {
+                $primeira = $items->first();
+                $totalSaldo = $items->sum(fn ($m) => $financeiro->saldoCentimos($m->valor, $m->pagamentos_sum_valor_pago ?? 0));
+                return [
+                    'turma' => $primeira->matricula->turma,
+                    'total_saldo' => $totalSaldo / 100,
+                    'qtd_alunos' => $items->groupBy('matricula_id')->count(),
+                    'qtd_dividas' => $items->count(),
+                ];
+            })
+            ->sortByDesc('total_saldo')
+            ->take(5)
+            ->values();
+
+        $ultimosPagamentos = Pagamento::with(['mensalidade.matricula.aluno', 'mensalidade.matricula.turma'])
+            ->orderByDesc('data_pagamento')
+            ->orderByDesc('id')
+            ->limit(10)
+            ->get();
+
+        return view('financeiro.dashboard', [
+            'mes' => $mes,
+            'ano' => $ano,
+            'recebidoMes' => $recebidoMes,
+            'despesasMes' => $despesasMes,
+            'saldoMes' => $saldoMes,
+            'saldoEmAbertoCentimos' => $saldoEmAbertoCentimos,
+            'quantidadeEmAberto' => $quantidadeEmAberto,
+            'quantidadeAtrasadas' => $quantidadeAtrasadas,
+            'mesesGrafico' => $mesesGrafico,
+            'receitaGrafico' => $receitaGrafico,
+            'despesaGrafico' => $despesaGrafico,
+            'topTurmasDivida' => $topTurmasDivida,
+            'ultimosPagamentos' => $ultimosPagamentos,
+            'financeiro' => $financeiro,
+        ]);
+    }
+
+    // ========================================================
+    // ✅ CANCELAR COBRANÇA
+    // ========================================================
+
+    public function cancelarCobranca(Request $request, Mensalidade $mensalidade)
+    {
+        if ($mensalidade->estado === 'pago') {
+            return redirect()->back()->with('erro', 'Não é possível cancelar uma cobrança já paga.');
+        }
+        if ($mensalidade->estado === 'cancelada') {
+            return redirect()->back()->with('erro', 'Esta cobrança já está cancelada.');
+        }
+        if ($mensalidade->estado === 'isento') {
+            return redirect()->back()->with('erro', 'Não é possível cancelar uma cobrança isenta.');
+        }
+
+        $totalPago = $mensalidade->pagamentos()->sum('valor_pago');
+        if ($totalPago > 0) {
+            return redirect()->back()->with('erro', 'Esta cobrança já tem pagamentos registados. Não pode ser cancelada.');
+        }
+
+        $mensalidade->update(['estado' => 'cancelada']);
+
+        return redirect()->back()->with('sucesso', 'Cobrança cancelada com sucesso.');
     }
 }

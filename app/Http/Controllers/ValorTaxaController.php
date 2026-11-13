@@ -15,14 +15,26 @@ class ValorTaxaController extends Controller
         $classes = Classe::orderBy('ordem')->get();
 
         $tipos = [
-            'matricula_novo' => 'Matrícula (Novo)',
+            // ─── Matrícula e Inscrição ───
+            'matricula_novo'        => 'Matrícula (Novo)',
             'matricula_transferido' => 'Matrícula (Transf.)',
-            'inscricao' => 'Inscrição',
-            'cartao_estudante' => 'Cartão de estudante',
-            'transporte' => 'Transporte',
-            'uniforme' => 'Uniforme',
-            'renovacao' => 'Renovação',
-            'propina' => 'Propina',
+            'inscricao'             => 'Inscrição',
+            'renovacao'             => 'Renovação',
+
+            // ─── Mensalidade ───
+            'propina'               => 'Propina',
+
+            // ─── Documentos Escolares (PAGOS) ───
+            'declaracao_notas'      => 'Declaração (com notas)',
+            'declaracao_simples'    => 'Declaração (sem notas)',
+            'certificado'           => 'Certificado',
+            'historico'             => 'Histórico Escolar',
+            'boletim'               => 'Boletim de notas',          // ✅ NOVO
+
+            // ─── Materiais e Serviços ───
+            'cartao_estudante'      => 'Cartão de estudante',
+            'transporte'            => 'Transporte',
+            'uniforme'              => 'Uniforme',
         ];
 
         $valores = ValorTaxaPorClasse::where('ano_lectivo_id', $anoActivo->id)
