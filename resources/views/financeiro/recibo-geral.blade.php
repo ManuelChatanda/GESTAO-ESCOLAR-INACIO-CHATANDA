@@ -90,7 +90,12 @@
                     <td>
                         {{ $cobranca?->descricao ?? ($cobranca?->tipo === 'propina' ? ($cobranca->mes . '/' . $cobranca->ano) : '—') }}
                     </td>
-                    <td>{{ $tipos[$cobranca?->tipo ?? ''] ?? 'Outro' }}</td>
+                    <td>
+                        {{ $tipos[$cobranca?->tipo ?? ''] ?? 'Outro' }}
+                        @if ($pagamento->isEstorno())
+                            <br><small>Devolução do recebimento #{{ $pagamento->estorno_de_id }} — {{ $pagamento->motivo_estorno }}</small>
+                        @endif
+                    </td>
                     <td>{{ $metodos[$pagamento->metodo] ?? ucfirst($pagamento->metodo) }}</td>
                     <td class="text-right">{{ number_format($financeiro->centimos($pagamento->valor_pago) / 100, 2, ',', '.') }} Kz</td>
                 </tr>
@@ -103,7 +108,7 @@
     </table>
 
     <div class="total">
-        Total recebido: {{ number_format($totalPagoCentimos / 100, 2, ',', '.') }} Kz
+        Total líquido recebido: {{ number_format($totalPagoCentimos / 100, 2, ',', '.') }} Kz
     </div>
     <div class="footer">Este documento reúne os pagamentos registados para o aluno no ano letivo indicado.</div>
 </body>

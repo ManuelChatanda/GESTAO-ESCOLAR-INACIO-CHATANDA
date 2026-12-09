@@ -2,7 +2,10 @@
 
 namespace App\Observers;
 
+use App\Models\AberturaCaixa;
 use App\Models\Auditoria;
+use App\Models\Despesa;
+use App\Models\FechoCaixa;
 use App\Models\Matricula;
 use App\Models\Mensalidade;
 use App\Models\Nota;
@@ -23,7 +26,20 @@ class AuditoriaObserver
         ],
         Matricula::class => ['aluno_id', 'turma_id', 'ano_lectivo_id', 'data_matricula', 'estado'],
         Mensalidade::class => ['matricula_id', 'mes', 'ano', 'valor', 'estado', 'data_vencimento'],
-        Pagamento::class => ['mensalidade_id', 'valor_pago', 'data_pagamento', 'metodo', 'referencia'],
+        Pagamento::class => [
+            'mensalidade_id', 'valor_pago', 'tipo_movimento', 'estorno_de_id', 'motivo_estorno',
+            'data_pagamento', 'metodo', 'referencia', 'reconciliado_em', 'reconciliado_por',
+            'referencia_reconciliacao', 'observacao_reconciliacao',
+        ],
+        Despesa::class => [
+            'categoria', 'descricao', 'valor', 'data_despesa', 'metodo', 'referencia', 'registado_por',
+        ],
+        AberturaCaixa::class => ['user_id', 'data', 'dinheiro_inicial', 'observacao', 'aberta_em'],
+        FechoCaixa::class => [
+            'user_id', 'data', 'sequencia', 'totais_sistema', 'dinheiro_inicial', 'dinheiro_esperado',
+            'dinheiro_contado', 'diferenca', 'observacao', 'fechado_em', 'reaberto_em',
+            'reaberto_por', 'motivo_reabertura',
+        ],
         TransferenciaMatricula::class => [
             'matricula_id', 'turma_origem_id', 'turma_destino_id', 'data_transferencia', 'motivo',
         ],

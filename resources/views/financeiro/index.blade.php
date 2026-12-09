@@ -140,7 +140,24 @@
                 <a class="btn btn-sm btn-outline-danger" href="#dividas">2. Dívidas</a>
                 <a class="btn btn-sm btn-outline-secondary" href="#despesas">3. Despesas</a>
                 <a class="btn btn-sm btn-outline-success" href="#movimentos">4. Histórico de movimentos</a>
+                <a class="btn btn-sm btn-outline-dark" href="{{ route('financeiro.fecho-caixa.index') }}">Abertura / fecho de caixa</a>
+                <a class="btn btn-sm btn-outline-dark" href="{{ route('financeiro.conciliacao') }}">Reconciliação</a>
             </nav>
+            <form method="GET" action="{{ route('financeiro.exportacao-contabil') }}" class="row g-2 align-items-end mt-2">
+                <div class="col-auto">
+                    <label class="form-label small mb-1" for="export-data-inicio">Exportação contabilística — início</label>
+                    <input class="form-control form-control-sm" id="export-data-inicio" type="date" name="data_inicio"
+                           value="{{ now()->startOfMonth()->toDateString() }}" required>
+                </div>
+                <div class="col-auto">
+                    <label class="form-label small mb-1" for="export-data-fim">Fim</label>
+                    <input class="form-control form-control-sm" id="export-data-fim" type="date" name="data_fim"
+                           value="{{ today()->toDateString() }}" required>
+                </div>
+                <div class="col-auto">
+                    <button class="btn btn-sm btn-outline-success" type="submit">Exportar CSV</button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -685,20 +702,64 @@
     <div class="row g-3">
         <div class="col-lg-6">
             <div class="card h-100">
-                <div class="card-header"><strong>Recebimentos recentes</strong></div>
+                <div class="card-header"><strong>Movimentos recentes</strong></div>
                 <div class="table-responsive">
                     <table class="table table-sm align-middle mb-0">
-                        <thead><tr><th>Data</th><th>Aluno</th><th>Valor</th><th>Recibo</th></tr></thead>
+                        <thead><tr><th>Data</th><th>Movimento</th><th>Aluno</th><th>Valor</th><th>Acções</th></tr></thead>
                         <tbody>
                             @forelse ($pagamentosRecentes as $pagamento)
                                 <tr>
                                     <td>{{ $pagamento->data_pagamento->format('d/m/Y') }}</td>
+                                    <td>
+                                        @if ($pagamento->isEstorno())
+                                            <span class="badge text-bg-danger">Devolução</span>
+                                            <div class="small text-muted">Recebimento #{{ $pagamento->estorno_de_id }}</div>
+                                        @else
+                                            <span class="badge text-bg-success">Recebimento</span>
+                                        @endif
+                                    </td>
                                     <td>{{ $pagamento->mensalidade->matricula->aluno->nome_completo }}</td>
-                                    <td>{{ $formatarAOA($financeiro->centimos($pagamento->valor_pago)) }}</td>
-                                    <td><a class="btn btn-sm btn-outline-secondary" href="{{ route('financeiro.pagamentos.recibo', $pagamento) }}">PDF</a></td>
+                                    <td class="{{ $pagamento->isEstorno() ? 'text-danger' : '' }}">
+                                        {{ $formatarAOA($financeiro->centimos($pagamento->valor_pago)) }}
+                                        @if ($pagamento->isEstorno())
+                                            <div class="small">{{ $pagamento->motivo_estorno }}</div>
+                                        @endif
+                                    </td>
+                                    <td>
+                                        @if (! $pagamento->isEstorno())
+                                            <a class="btn btn-sm btn-outline-secondary" href="{{ route('financeiro.pagamentos.recibo', $pagamento) }}">Recibo</a>
+                                            @php
+                                                $valorDisponivelEstorno = max(
+                                                    0,
+                                                    $financeiro->centimos($pagamento->valor_pago)
+                                                        + $financeiro->centimos($pagamento->estornos_sum_valor_pago ?? 0)
+                                                );
+                                            @endphp
+                                            @if ($valorDisponivelEstorno > 0)
+                                                <details class="mt-1">
+                                                    <summary class="btn btn-sm btn-outline-danger">Registar devolução</summary>
+                                                    <form method="POST" action="{{ route('financeiro.pagamentos.estornos.store', $pagamento) }}" class="border rounded p-2 mt-2">
+                                                        @csrf
+                                                        <label class="form-label small">Valor (máximo {{ $formatarAOA($valorDisponivelEstorno) }})</label>
+                                                        <input class="form-control form-control-sm mb-2" type="number" name="valor"
+                                                               min="0.01" max="{{ number_format($valorDisponivelEstorno / 100, 2, '.', '') }}"
+                                                               step="0.01" required>
+                                                        <label class="form-label small">Data da devolução</label>
+                                                        <input class="form-control form-control-sm mb-2" type="date" name="data_pagamento"
+                                                               value="{{ today()->toDateString() }}" max="{{ today()->toDateString() }}" required>
+                                                        <label class="form-label small">Motivo</label>
+                                                        <textarea class="form-control form-control-sm mb-2" name="motivo" minlength="5" maxlength="2000" required></textarea>
+                                                        <button class="btn btn-sm btn-danger" type="submit">Confirmar devolução</button>
+                                                    </form>
+                                                </details>
+                                            @endif
+                                        @else
+                                            <span class="small text-muted">Sem recibo</span>
+                                        @endif
+                                    </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="4" class="text-center text-muted">Sem recebimentos neste período.</td></tr>
+                                <tr><td colspan="5" class="text-center text-muted">Sem movimentos neste período.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

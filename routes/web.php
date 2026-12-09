@@ -11,6 +11,7 @@ use App\Http\Controllers\CursoController;
 use App\Http\Controllers\DisciplinaController;
 use App\Http\Controllers\DocumentoEscolarController;
 use App\Http\Controllers\FinanceiroController;
+use App\Http\Controllers\FinanceiroControlesController;
 use App\Http\Controllers\HorarioController;
 use App\Http\Controllers\MatriculaController;
 use App\Http\Controllers\NivelEnsinoController;
@@ -247,6 +248,27 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/relatorios', [FinanceiroController::class, 'relatorios'])->name('relatorios');
         Route::get('/relatorios/csv', [FinanceiroController::class, 'exportarRelatorios'])->name('relatorios.csv');
+        Route::get('/exportacao-contabil.csv', [FinanceiroControlesController::class, 'exportarContabilidade'])
+            ->name('exportacao-contabil');
+        Route::get('/conciliacao', [FinanceiroControlesController::class, 'conciliacao'])
+            ->name('conciliacao');
+        Route::patch('/pagamentos/{pagamento}/conciliacao', [FinanceiroControlesController::class, 'reconciliar'])
+            ->name('pagamentos.conciliacao');
+        Route::patch('/pagamentos/{pagamento}/desfazer-conciliacao', [FinanceiroControlesController::class, 'desfazerConciliacao'])
+            ->name('pagamentos.conciliacao.desfazer');
+        Route::post('/pagamentos/{pagamento}/estornos', [FinanceiroControlesController::class, 'estornar'])
+            ->name('pagamentos.estornos.store');
+        Route::get('/fecho-caixa', [FinanceiroControlesController::class, 'fechoCaixa'])
+            ->name('fecho-caixa.index');
+        Route::post('/fecho-caixa/abrir', [FinanceiroControlesController::class, 'abrirCaixa'])
+            ->name('fecho-caixa.abrir');
+        Route::get('/fecho-caixa/pdf', [FinanceiroControlesController::class, 'exportarFechoCaixaPdf'])
+            ->name('fecho-caixa.pdf');
+        Route::post('/fecho-caixa', [FinanceiroControlesController::class, 'fecharCaixa'])
+            ->name('fecho-caixa.store');
+        Route::patch('/fecho-caixa/{fecho}/reabrir', [FinanceiroControlesController::class, 'reabrirCaixa'])
+            ->middleware('perfil:admin')
+            ->name('fecho-caixa.reabrir');
 
         // ✅ NOVO — Totais por tipo de cobrança
         Route::get('/por-tipo', [FinanceiroController::class, 'porTipo'])->name('por-tipo');

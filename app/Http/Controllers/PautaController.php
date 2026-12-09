@@ -201,6 +201,7 @@ class PautaController extends Controller
         $resultadosAlunos = collect();
         $criterios = null;
         $pautasFechadas = false;
+        $precisaConfirmarResultados = false;
 
         if ($turmaSelecionada) {
             $disciplinas = $this->disciplinasDaTurma($turmaSelecionada)->get();
@@ -208,6 +209,7 @@ class PautaController extends Controller
                 $turmaSelecionada->classe?->nivelEnsino?->nome,
                 $turmaSelecionada->classe?->ordem === null ? null : (int) $turmaSelecionada->classe->ordem
             );
+            $ordemClasse = (int) ($turmaSelecionada->classe?->ordem ?? 0);
             $matriculas = Matricula::with('aluno')
                 ->where('turma_id', $turmaSelecionada->id)
                 ->where('ano_lectivo_id', $turmaSelecionada->ano_lectivo_id)
@@ -217,7 +219,6 @@ class PautaController extends Controller
                 ->whereIn('periodo', array_keys(self::PERIODOS))
                 ->get()->keyBy(fn (Nota $n) => "{$n->matricula_id}:{$n->disciplina_id}:{$n->periodo}");
 
-            $ordemClasse = (int) ($turmaSelecionada->classe?->ordem ?? 0);
             $classeSeguinte = Classe::where('ordem', $ordemClasse + 1)->first(['id', 'nome']);
             $decisoesConfirmadas = ResultadoAnual::whereIn('matricula_id', $matriculas->pluck('id'))
                 ->where('confirmado', true)->get()->keyBy('matricula_id');
@@ -363,10 +364,20 @@ class PautaController extends Controller
                     'resultado'          => $resultadoAnual,
                 ];
             });
+            $precisaConfirmarResultados = $resultadosAlunos->contains(
+                fn (array $aluno) => ! ($aluno['resultado']['confirmado'] ?? false)
+            );
         }
 
         return view('pautas.resultado-anual', compact(
-            'turmas', 'turmaSelecionada', 'disciplinas', 'resultadosAlunos', 'criterios', 'pautasFechadas'
+            'turmas',
+            'turmaSelecionada',
+            'disciplinas',
+            'resultadosAlunos',
+            'criterios',
+            'pautasFechadas',
+            'classeTransicao',
+            'precisaConfirmarResultados'
         ));
     }
 

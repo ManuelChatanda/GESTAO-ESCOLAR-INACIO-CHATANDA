@@ -1,28 +1,27 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
-        Schema::table('mensalidades_estado', function (Blueprint $table) {
-            //
-        });
+        if (DB::getDriverName() !== 'mysql') {
+            return;
+        }
+
+        DB::statement("ALTER TABLE mensalidades MODIFY estado ENUM('pendente', 'pago', 'atrasado', 'isento', 'cancelada') NOT NULL DEFAULT 'pendente'");
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        Schema::table('mensalidades_estado', function (Blueprint $table) {
-            //
-        });
+        if (DB::getDriverName() !== 'mysql') {
+            return;
+        }
+
+        DB::table('mensalidades')->where('estado', 'cancelada')->update(['estado' => 'pendente']);
+
+        DB::statement("ALTER TABLE mensalidades MODIFY estado ENUM('pendente', 'pago', 'atrasado', 'isento') NOT NULL DEFAULT 'pendente'");
     }
 };

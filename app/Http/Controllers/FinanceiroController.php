@@ -9,6 +9,7 @@ use App\Models\Matricula;
 use App\Models\Mensalidade;
 use App\Models\Pagamento;
 use App\Models\Turma;
+use App\Models\User;
 use App\Services\FinanceiroService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -171,6 +172,7 @@ class FinanceiroController extends Controller
             'mensalidades' => $mensalidades,
             'dividasAbertas' => $dividasAbertas,
             'pagamentosRecentes' => Pagamento::with(['mensalidade.matricula.aluno', 'registadoPor'])
+                ->withSum('estornos', 'valor_pago')
                 ->whereBetween('data_pagamento', [$inicio, $fim])
                 ->when($tipoFiltro === 'propina', fn($q) => $q->whereHas('mensalidade', fn($m) => $m->where('tipo', 'propina')))
                 ->when($tipoFiltro === 'taxa', fn($q) => $q->whereHas('mensalidade', fn($m) => $m->where('tipo', '!=', 'propina')))
@@ -317,16 +319,18 @@ class FinanceiroController extends Controller
             }
 
             fputcsv($saida, []);
-            fputcsv($saida, ['RECEBIMENTOS', 'Data', 'Aluno', 'Turma', 'Tipo de cobrança', 'Método', 'Valor (Kz)'], ';');
+            fputcsv($saida, ['MOVIMENTOS DE PAGAMENTO', 'Data', 'Aluno', 'Turma', 'Tipo de cobrança', 'Método', 'Valor (Kz)', 'Devolução de', 'Motivo'], ';');
             $dados['pagamentos']->each(function (Pagamento $pagamento) use ($saida, $financeiro) {
                 fputcsv($saida, [
-                    'Recebimento',
+                    $pagamento->isEstorno() ? 'Devolução' : 'Recebimento',
                     $pagamento->data_pagamento?->format('Y-m-d'),
                     $pagamento->mensalidade?->matricula?->aluno?->nome_completo ?? '',
                     $pagamento->mensalidade?->matricula?->turma?->nome ?? '',
                     $pagamento->mensalidade?->tipo ?? '',
                     $pagamento->metodo,
                     $financeiro->valor($financeiro->centimos($pagamento->valor_pago)),
+                    $pagamento->estorno_de_id ?? '',
+                    $pagamento->motivo_estorno ?? '',
                 ], ';');
             });
 
@@ -423,6 +427,13 @@ class FinanceiroController extends Controller
         ]);
 
         DB::transaction(function () use ($mensalidade, $dados, $request, $financeiro) {
+            User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
+            $financeiro->garantirDiaAberto(
+                $request->user(),
+                $dados['data_pagamento'],
+                'data_pagamento',
+                $dados['metodo']
+            );
             $mensalidade = Mensalidade::whereKey($mensalidade->id)->lockForUpdate()->firstOrFail();
             abort_if($mensalidade->estado === 'isento', 422, 'Não é possível cobrar uma mensalidade isenta.');
             abort_if($mensalidade->estado === 'cancelada', 422, 'Não é possível cobrar uma mensalidade cancelada.');
@@ -452,7 +463,7 @@ class FinanceiroController extends Controller
             ->with('sucesso', 'Pagamento registado; o saldo foi atualizado.');
     }
 
-    public function registarDespesa(Request $request)
+    public function registarDespesa(Request $request, FinanceiroService $financeiro)
     {
         $dados = $request->validate([
             'categoria' => ['required', Rule::in(array_keys(self::CATEGORIAS_DESPESA))],
@@ -463,8 +474,17 @@ class FinanceiroController extends Controller
             'referencia' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $dados['registado_por'] = $request->user()->id;
-        Despesa::create($dados);
+        DB::transaction(function () use ($request, $financeiro, $dados) {
+            User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
+            $financeiro->garantirDiaAberto(
+                $request->user(),
+                $dados['data_despesa'],
+                'data_despesa',
+                $dados['metodo']
+            );
+            $dados['registado_por'] = $request->user()->id;
+            Despesa::create($dados);
+        });
 
         $data = Carbon::parse($dados['data_despesa']);
         return redirect()->route('financeiro.index', ['mes' => $data->month, 'ano' => $data->year])
@@ -473,6 +493,7 @@ class FinanceiroController extends Controller
 
     public function recibo(Pagamento $pagamento, FinanceiroService $financeiro)
     {
+        abort_if($pagamento->isEstorno(), 404);
         $pagamento->load(['mensalidade.matricula.aluno', 'mensalidade.matricula.turma', 'registadoPor']);
         $totalPago = $pagamento->mensalidade->pagamentos()->sum('valor_pago');
         $saldo = $financeiro->saldoCentimos($pagamento->mensalidade->valor, $totalPago);

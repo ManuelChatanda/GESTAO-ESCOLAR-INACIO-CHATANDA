@@ -130,10 +130,15 @@
                                             <div class="d-flex flex-wrap align-items-center gap-2 small {{ ! $loop->last ? 'mb-1' : '' }}">
                                                 <span>{{ $pagamento->data_pagamento->format('d/m/Y') }}</span>
                                                 <span>{{ $rotulosMetodos[$pagamento->metodo] ?? ucfirst($pagamento->metodo) }}</span>
-                                                <strong>{{ $formatarAOA($financeiro->centimos($pagamento->valor_pago)) }}</strong>
-                                                <a href="{{ route('financeiro.pagamentos.recibo', $pagamento) }}" class="link-primary">
-                                                    Recibo
-                                                </a>
+                                                <strong class="{{ $pagamento->isEstorno() ? 'text-danger' : '' }}">
+                                                    {{ $formatarAOA($financeiro->centimos($pagamento->valor_pago)) }}
+                                                </strong>
+                                                @if ($pagamento->isEstorno())
+                                                    <span class="badge text-bg-danger">Devolução do pagamento #{{ $pagamento->estorno_de_id }}</span>
+                                                    <span class="text-muted">{{ $pagamento->motivo_estorno }}</span>
+                                                @else
+                                                    <a href="{{ route('financeiro.pagamentos.recibo', $pagamento) }}" class="link-primary">Recibo</a>
+                                                @endif
                                             </div>
                                         @empty
                                             <span class="text-body-secondary small">Sem pagamento</span>

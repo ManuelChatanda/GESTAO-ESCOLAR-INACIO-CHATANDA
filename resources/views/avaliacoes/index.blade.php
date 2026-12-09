@@ -77,7 +77,13 @@
 
         <div class="card">
             <div class="card-header">
-                <strong>{{ $turmaSelecionada->nome }} · {{ $disciplinas->firstWhere('id', request('disciplina_id'))?->nome }} · {{ ucfirst(str_replace('_',' ',request('periodo'))) }}</strong>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <strong>{{ $turmaSelecionada->nome }} · {{ $disciplinas->firstWhere('id', request('disciplina_id'))?->nome }} · {{ ucfirst(str_replace('_',' ',request('periodo'))) }}</strong>
+                    @if (request()->filled('matricula_id'))
+                        <a href="{{ route('avaliacoes.index', request()->only(['turma_id', 'disciplina_id', 'periodo'])) }}"
+                           class="btn btn-sm btn-outline-secondary">Ver todos os alunos</a>
+                    @endif
+                </div>
             </div>
             <div class="card-body">
                 <div class="table-responsive">

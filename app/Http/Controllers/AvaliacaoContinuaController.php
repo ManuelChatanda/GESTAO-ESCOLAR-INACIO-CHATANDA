@@ -22,6 +22,7 @@ class AvaliacaoContinuaController extends Controller
             'turma_id'      => ['nullable', 'integer', 'exists:turmas,id'],
             'disciplina_id' => ['nullable', 'integer', 'exists:disciplinas,id'],
             'periodo'       => ['nullable', Rule::in(self::PERIODOS)],
+            'matricula_id'  => ['nullable', 'integer', 'exists:matriculas,id'],
         ]);
 
         $utilizador = $request->user();
@@ -71,6 +72,12 @@ class AvaliacaoContinuaController extends Controller
                     ->orderBy('id')
                     ->get();
 
+                if ($request->filled('matricula_id')) {
+                    $matriculaId = $request->integer('matricula_id');
+                    abort_unless($matriculas->contains('id', $matriculaId), 404);
+                    $matriculas = $matriculas->where('id', $matriculaId)->values();
+                }
+
                 $avaliacoesPorMatricula = AvaliacaoContinua::whereIn('matricula_id', $matriculas->pluck('id'))
                     ->where('disciplina_id', $disciplinaId)
                     ->where('periodo', $periodo)
@@ -79,15 +86,10 @@ class AvaliacaoContinuaController extends Controller
                     ->get()
                     ->groupBy('matricula_id');
 
-                // Calcular MAC (média simples)
-                $macPorMatricula = $matriculas->mapWithKeys(function (Matricula $m) use ($avaliacoesPorMatricula) {
-                    $avs = $avaliacoesPorMatricula->get($m->id, collect());
-                    if ($avs->isEmpty()) {
-                        return [$m->id => null];
-                    }
-                    // Média simples das notas
-                    return [$m->id => round($avs->avg('nota'))];
-                });
+                $macPorMatricula = Nota::whereIn('matricula_id', $matriculas->pluck('id'))
+                    ->where('disciplina_id', $disciplinaId)
+                    ->where('periodo', $periodo)
+                    ->pluck('mac', 'matricula_id');
 
                 $pautaBloqueada = PautaFechamento::where('turma_id', $turmaSelecionada->id)
                     ->where('disciplina_id', $disciplinaId)

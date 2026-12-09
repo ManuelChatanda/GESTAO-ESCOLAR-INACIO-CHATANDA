@@ -133,7 +133,7 @@ class MatriculaFluxoTest extends TestCase
         );
     }
 
-    public function test_existing_student_renewal_does_not_add_new_student_fees(): void
+    public function test_existing_student_renewal_charges_card_but_not_other_new_student_fees(): void
     {
         $ano = $this->ano('2026/2027', '2026-09-01', true);
         $classe = $this->classe();
@@ -164,7 +164,7 @@ class MatriculaFluxoTest extends TestCase
         app(MatriculaService::class)->emitirTaxasDaMatricula($matricula);
 
         $this->assertEqualsCanonicalizing(
-            ['renovacao', 'propina'],
+            ['renovacao', 'cartao_estudante', 'propina'],
             Mensalidade::where('matricula_id', $matricula->id)->pluck('tipo')->all()
         );
     }

@@ -7,8 +7,7 @@
             <a href="{{ route('alunos.documentos.index', $aluno) }}" class="btn btn-outline-primary">
                 <i class="bi bi-folder2-open"></i> Documentos
             </a>
-            {{-- ✅ CORRIGIDO: documentos.index em vez de documentos-escolares.index --}}
-            <a href="{{ route('documentos.index', ['pesquisa' => $aluno->numero_matricula]) }}" class="btn btn-outline-info">
+            <a href="{{ route('documentos-escolares.index', ['pesquisa' => $aluno->numero_matricula]) }}" class="btn btn-outline-info">
                 <i class="bi bi-file-earmark-person"></i> Emitir documentos
             </a>
             <a href="{{ route('financeiro.alunos.extrato', $aluno) }}" class="btn btn-outline-success">

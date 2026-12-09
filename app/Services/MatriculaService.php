@@ -66,7 +66,7 @@ class MatriculaService
                 'uniforme',
             ],
             'transferido' => ['matricula_transferido'],
-            'antigo', 'concluinte' => ['renovacao'],
+            'antigo', 'concluinte' => ['renovacao', 'cartao_estudante'],
             default => [],
         };
 

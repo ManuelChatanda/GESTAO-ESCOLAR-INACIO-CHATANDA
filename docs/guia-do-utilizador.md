@@ -241,15 +241,31 @@ São aceites pagamentos parciais. O sistema calcula o saldo e rejeita pagamento 
 
 O recibo PDF identifica a escola com o nome e o logótipo definidos em **Configurações da Escola**; se não houver logótipo configurado, usa a imagem padrão do sistema.
 
-### 7.3 Registar despesas
+### 7.3 Registar a devolução de um pagamento
+
+No histórico de movimentos, escolha **Registar devolução** no recebimento correspondente, informe o valor (total ou parcial), a data e um motivo. O sistema cria um movimento negativo separado, mantém o recebimento original e atualiza o saldo da cobrança. A devolução não pode exceder o valor ainda não devolvido. Para corrigir um valor ou método, registe a devolução do movimento incorreto e faça um novo recebimento correto; não altere o histórico original.
+
+### 7.4 Fechar o caixa diário
+
+No início do dia, abra **Fecho de caixa** e registe o fundo inicial antes de receber ou pagar em dinheiro. A abertura é única por operador e data; transferências, Multicaixa/TPA e depósitos não dependem dela. No fim do dia, informe o dinheiro contado. O esperado é o fundo inicial mais recebimentos em dinheiro, menos devoluções e despesas em dinheiro. Use **Descarregar PDF do dia** para guardar o resumo e a lista de movimentos com o nome do operador. Depois do fecho, o utilizador não pode lançar novos recebimentos ou despesas para aquele dia. Apenas o admin pode reabrir um fecho, sempre com motivo; cada nova versão mantém o fecho anterior no histórico.
+
+### 7.5 Reconciliar pagamentos
+
+Abra **Reconciliação**, filtre por datas e confira os movimentos com o extrato externo. Marque cada recebimento ou devolução como conferido e, quando existir, informe a referência do extrato. Se precisar desfazer uma reconciliação, registe o motivo; a alteração fica na auditoria. Esta é uma conferência manual: não existe ligação automática ao banco.
+
+### 7.6 Registar despesas
 
 Informe categoria, descrição, valor, data, método e referência. Despesas são contabilizadas separadamente das mensalidades.
 
-### 7.4 Consultar extrato de um aluno
+### 7.7 Exportar para contabilidade
+
+Na página Financeiro, selecione o período e descarregue a exportação CSV genérica. O ficheiro inclui recebimentos, devoluções e despesas, com valores negativos para devoluções e despesas. É um formato de transferência, não uma integração certificada com um software contabilístico específico; confirme o mapeamento de contas e campos com a contabilidade da escola.
+
+### 7.8 Consultar extrato de um aluno
 
 Na ficha do aluno, escolha **Extrato financeiro** e selecione um ano letivo com matrícula. O extrato reúne total cobrado, pago, saldo em aberto, atrasos e recibos. O filtro usa o ano letivo da matrícula, mesmo que atravesse dois anos civis.
 
-### 7.5 Consultar relatórios financeiros
+### 7.9 Consultar relatórios financeiros
 
 Abra **Relatórios financeiros** para filtrar por período, ano letivo, turma e tipo de cobrança. O resumo apresenta valores cobrados, recebidos, despesas e saldo em aberto; as despesas são agrupadas por categoria. Use **Exportar CSV** para descarregar um ficheiro compatível com folhas de cálculo, com detalhes das cobranças, pagamentos e despesas. O saldo em aberto considera as cobranças com vencimento dentro do período seleccionado e desconta todos os pagamentos já registados.
 
@@ -257,7 +273,7 @@ Abra **Relatórios financeiros** para filtrar por período, ano letivo, turma e 
 
 Administração e direção acessam **6. Controlo → Auditoria**. É possível filtrar por registo, ação, utilizador e período, e consultar dados anteriores e posteriores.
 
-A auditoria registra eventos de notas, matrículas, mensalidades, pagamentos, transferências e resultados anuais. O histórico começa na ativação; não recupera alterações antigas nem ações feitas diretamente fora da aplicação.
+A auditoria registra eventos de notas, matrículas, mensalidades, pagamentos, reconciliações, devoluções, fechos/reaberturas de caixa, transferências e resultados anuais. O histórico começa na ativação; não recupera alterações antigas nem ações feitas diretamente fora da aplicação.
 
 ## 9. Dashboard
 

@@ -16,10 +16,11 @@
             return (float) $v < 10 ? 'nota-negativa' : 'nota-positiva';
         };
 
-        $linkAvaliacoes = fn () => route('avaliacoes.index', [
+        $linkAvaliacoes = fn ($matriculaId = null) => route('avaliacoes.index', [
             'turma_id'      => request('turma_id'),
             'disciplina_id' => request('disciplina_id'),
             'periodo'       => request('periodo'),
+            'matricula_id'  => $matriculaId,
         ]);
     @endphp
 
@@ -279,12 +280,12 @@
                                                 @if ($nota?->mac !== null)
                                                     <strong class="{{ $classCor($nota->mac) }} fs-6">{{ $nota->mac }}</strong>
                                                     <div class="small">
-                                                        <a href="{{ $linkAvaliacoes() }}" class="text-decoration-none">
+                                                        <a href="{{ $linkAvaliacoes($matricula->id) }}" class="text-decoration-none">
                                                             <i class="bi bi-list-check"></i> ver
                                                         </a>
                                                     </div>
                                                 @else
-                                                    <a href="{{ $linkAvaliacoes() }}" class="btn btn-sm btn-outline-primary">
+                                                    <a href="{{ $linkAvaliacoes($matricula->id) }}" class="btn btn-sm btn-outline-primary">
                                                         Lançar
                                                     </a>
                                                 @endif
