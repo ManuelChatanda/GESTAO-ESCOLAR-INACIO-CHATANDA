@@ -10,26 +10,7 @@ Feita em Laravel 10, PHP 8.1+, MySQL 8, Bootstrap 5 e Vite. Os PDFs são gerados
 
 ## O ano lectivo, de ponta a ponta
 
-```mermaid
-flowchart TD
-    A["<b>Admin</b><br/>Configura a escola e cria as contas"] --> B["<b>Direcção</b><br/>Ano lectivo, classes, disciplinas, salas"]
-    B --> C["<b>Direcção</b><br/>Turmas, professores, horários e taxas"]
-    C --> D["<b>Secretaria</b><br/>Regista e matricula os alunos"]
-    D --> E["<b>Secretaria</b><br/>Cobra taxas e propinas"]
-    D --> F["<b>Professor</b><br/>Faz a chamada e lança as notas"]
-    F --> G["<b>Direcção</b><br/>Fecha as pautas dos 3 trimestres"]
-    G --> H{"Há alunos<br/>em recurso?"}
-    H -- Sim --> I["<b>Direcção</b><br/>Lança as notas de recurso"]
-    H -- Não --> J["<b>Direcção</b><br/>Confirma os resultados anuais"]
-    I --> J
-    J --> K{"Resultado"}
-    K -- Transita --> L["<b>Secretaria</b><br/>Renova na classe seguinte"]
-    K -- Repete --> M["<b>Secretaria</b><br/>Renova na mesma classe"]
-    K -- Conclui --> N["<b>Secretaria</b><br/>Emite o certificado"]
-    L --> O["Novo ano lectivo"]
-    M --> O
-    O -.-> C
-```
+<img src="docs/diagramas/ano-lectivo.png" width="560" alt="Fluxo do ano lectivo: o admin configura, a direcção prepara, a secretaria matricula e cobra, o professor lança notas, a direcção confirma e a secretaria renova ou emite o certificado">
 
 ## Perfis
 
@@ -61,22 +42,7 @@ A média trimestral (MT) junta a avaliação contínua (MAC), a prova do profess
 
 A positiva é 5 na 5.ª e 6.ª Classes (escala de 1 a 10) e 10 no Ensino Secundário (escala de 0 a 20). Da 1.ª à 4.ª a avaliação é qualitativa.
 
-```mermaid
-flowchart TD
-    A["Notas dos 3 trimestres"] --> F{"Reprovado<br/>por faltas? *"}
-    F -- Sim --> R["REPETE"]
-    F -- Não --> B{"Falta alguma<br/>nota ou exame?"}
-    B -- Sim --> P["PENDENTE"]
-    B -- Não --> C{"Há negativas?"}
-    C -- Não --> T["TRANSITA<br/>ou CONCLUI"]
-    C -- Sim --> D{"Admitido<br/>a recurso? *"}
-    D -- Sim --> E["Exame de Recurso"]
-    E -- Positiva --> T
-    E -- Negativa --> R
-    D -- Não --> G{"Pode transitar<br/>com negativas? *"}
-    G -- Sim --> H["TRANSITA (C)<br/>com Exame Extraordinário"]
-    G -- Não --> R
-```
+<img src="docs/diagramas/resultado.png" width="560" alt="Decisão do resultado anual: faltas, notas em falta, negativas, recurso e transição com negativas">
 
 As regras com `*` são do Decreto Executivo n.º 106/26. Vêm desligadas e activam-se em **Configurações → Regras de avaliação**; as condições estão no [guia, secção 6.2](docs/guia-do-utilizador.md). Só um resultado confirmado pela Direcção permite renovar a matrícula, e alterar uma nota anula essa confirmação.
 
@@ -86,45 +52,13 @@ As regras com `*` são do Decreto Executivo n.º 106/26. Vêm desligadas e activ
 
 Cada documento com valor definido em **Valores das Taxas** exige pagamento antes da emissão. Sem valor definido, é gratuito.
 
-```mermaid
-sequenceDiagram
-    actor S as Secretaria
-    participant D as Documentos
-    participant F as Financeiro
-    S->>D: Pede o documento
-    alt Certificado sem conclusão confirmada
-        D-->>S: Recusa, sem cobrar
-    else Ainda não foi pago
-        D->>F: Cria a cobrança
-        D-->>S: Pede o pagamento
-        S->>F: Regista o recebimento
-        S->>D: Pede de novo
-        D-->>S: PDF
-    else Já foi pago
-        D-->>S: PDF
-    end
-```
+<img src="docs/diagramas/documentos-pagos.png" width="560" alt="Emissão de um documento pago: pedido, cobrança, pagamento e PDF">
 
 Uma segunda via gera nova cobrança. Repetir o pedido nos 5 minutos seguintes não.
 
 ## Dados principais
 
-```mermaid
-erDiagram
-    ALUNO ||--o{ MATRICULA : tem
-    ANO_LECTIVO ||--o{ TURMA : organiza
-    CLASSE ||--o{ TURMA : define
-    CLASSE ||--o{ DISCIPLINA : inclui
-    CURSO |o--o{ DISCIPLINA : especifica
-    TURMA ||--o{ MATRICULA : recebe
-    TURMA ||--o{ HORARIO : cumpre
-    MATRICULA ||--o{ NOTA : regista
-    MATRICULA ||--o{ PRESENCA : regista
-    MATRICULA ||--o{ MENSALIDADE : gera
-    MATRICULA ||--o| RESULTADO_ANUAL : obtem
-    DISCIPLINA ||--o{ NOTA : avalia
-    MENSALIDADE ||--o{ PAGAMENTO : recebe
-```
+<img src="docs/diagramas/dados.png" width="760" alt="Relações entre aluno, matrícula, turma, notas, presenças, mensalidades e resultado anual">
 
 A matrícula é o centro do sistema: liga o aluno a uma turma num ano lectivo, e dela dependem notas, faltas, cobranças e o resultado anual. Uma disciplina ligada a um curso conta como específica.
 
@@ -213,5 +147,6 @@ Use `phpunit` directamente: `php artisan test` ignora estas variáveis quando j�
 | `routes/web.php` | Rotas e perfis autorizados |
 | `database/migrations` | Estrutura da base de dados |
 | `tests` | Testes automáticos |
+| `docs/diagramas` | Diagramas deste README: imagem `.png` e texto Mermaid `.mmd` |
 
 Para mudar uma regra de aprovação, comece em `app/Services/CalculadoraResultadoAnual.php`: a pauta, a mini pauta e a confirmação usam todas esse cálculo.

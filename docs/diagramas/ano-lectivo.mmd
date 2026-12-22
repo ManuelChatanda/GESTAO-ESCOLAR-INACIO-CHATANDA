@@ -1,0 +1,18 @@
+flowchart TD
+    A["Admin<br/>Configura a escola e cria as contas"] --> B["Direcção<br/>Ano lectivo, classes, disciplinas, salas"]
+    B --> C["Direcção<br/>Turmas, professores, horários e taxas"]
+    C --> D["Secretaria<br/>Regista e matricula os alunos"]
+    D --> E["Secretaria<br/>Cobra taxas e propinas"]
+    D --> F["Professor<br/>Faz a chamada e lança as notas"]
+    F --> G["Direcção<br/>Fecha as pautas dos 3 trimestres"]
+    G --> H{"Há alunos<br/>em recurso?"}
+    H -- Sim --> I["Direcção<br/>Lança as notas de recurso"]
+    H -- Não --> J["Direcção<br/>Confirma os resultados anuais"]
+    I --> J
+    J --> K{"Resultado"}
+    K -- Transita --> L["Secretaria<br/>Renova na classe seguinte"]
+    K -- Repete --> M["Secretaria<br/>Renova na mesma classe"]
+    K -- Conclui --> N["Secretaria<br/>Emite o certificado"]
+    L --> O["Novo ano lectivo"]
+    M --> O
+    O -.-> C

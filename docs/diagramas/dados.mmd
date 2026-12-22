@@ -1,0 +1,14 @@
+erDiagram
+    ALUNO ||--o{ MATRICULA : tem
+    ANO_LECTIVO ||--o{ TURMA : organiza
+    CLASSE ||--o{ TURMA : define
+    CLASSE ||--o{ DISCIPLINA : inclui
+    CURSO |o--o{ DISCIPLINA : especifica
+    TURMA ||--o{ MATRICULA : recebe
+    TURMA ||--o{ HORARIO : cumpre
+    MATRICULA ||--o{ NOTA : regista
+    MATRICULA ||--o{ PRESENCA : regista
+    MATRICULA ||--o{ MENSALIDADE : gera
+    MATRICULA ||--o| RESULTADO_ANUAL : obtem
+    DISCIPLINA ||--o{ NOTA : avalia
+    MENSALIDADE ||--o{ PAGAMENTO : recebe

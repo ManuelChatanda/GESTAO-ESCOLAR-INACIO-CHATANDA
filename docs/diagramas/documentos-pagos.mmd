@@ -1,0 +1,16 @@
+sequenceDiagram
+    actor S as Secretaria
+    participant D as Documentos
+    participant F as Financeiro
+    S->>D: Pede o documento
+    alt Certificado sem conclusão confirmada
+        D-->>S: Recusa, sem cobrar
+    else Ainda não foi pago
+        D->>F: Cria a cobrança
+        D-->>S: Pede o pagamento
+        S->>F: Regista o recebimento
+        S->>D: Pede de novo
+        D-->>S: PDF
+    else Já foi pago
+        D-->>S: PDF
+    end
