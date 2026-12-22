@@ -45,9 +45,30 @@ class Disciplina extends Model
         });
     }
 
+    private static function normalizar(?string $nome): string
+    {
+        return trim(preg_replace('/\s+/', ' ', Str::lower(Str::ascii((string) $nome))));
+    }
+
+    public function isLinguaPortuguesa(): bool
+    {
+        return in_array(self::normalizar($this->nome), ['lingua portuguesa', 'portugues'], true);
+    }
+
+    public function isMatematica(): bool
+    {
+        return self::normalizar($this->nome) === 'matematica';
+    }
+
+    /** Disciplina específica da área de formação: a que está ligada a um curso. */
+    public function isEspecifica(): bool
+    {
+        return $this->curso_id !== null && ! $this->isLinguaPortuguesa() && ! $this->isMatematica();
+    }
+
     public static function exameNacionalPrevisto(int $ordemClasse, string $nome): bool
     {
-        $nome = trim(preg_replace('/\s+/', ' ', Str::lower(Str::ascii($nome))));
+        $nome = self::normalizar($nome);
 
         if (in_array($nome, ['lingua portuguesa', 'portugues', 'matematica'], true)) {
             return in_array($ordemClasse, [6, 9, 12], true);

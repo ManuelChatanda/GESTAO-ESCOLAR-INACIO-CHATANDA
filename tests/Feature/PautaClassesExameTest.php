@@ -6,12 +6,16 @@ use App\Models\Aluno;
 use App\Models\AnoLectivo;
 use App\Models\AvaliacaoContinua;
 use App\Models\Classe;
+use App\Models\Configuracao;
 use App\Models\Disciplina;
+use App\Models\Horario;
 use App\Models\Matricula;
 use App\Models\NivelEnsino;
 use App\Models\Nota;
 use App\Models\PautaFechamento;
+use App\Models\Presenca;
 use App\Models\ResultadoAnual;
+use App\Models\Sala;
 use App\Models\Turma;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -267,6 +271,72 @@ class PautaClassesExameTest extends TestCase
         $this->get(route('disciplinas.edit', $disciplina))->assertOk();
         $this->put(route('disciplinas.update', $disciplina), $base + ['tem_exame' => '0'])->assertSessionHasNoErrors();
         $this->assertFalse($disciplina->fresh()->tem_exame);
+    }
+
+    public function test_recurso_e_registado_e_aparece_nas_pautas(): void
+    {
+        Configuracao::create(['nome_escola' => 'Escola', 'regra_recurso' => true]);
+        $this->montarTurma(9, 'I Ciclo');
+        $historia = $this->disciplina('História');
+        $geografia = $this->disciplina('Geografia');
+        $this->notas($historia, [8, 8, 8]);
+        $this->notas($geografia, [12, 12, 12]);
+        $this->actingAs($this->direcao);
+
+        $url = route('pautas.resultado-anual', ['turma_id' => $this->turma->id]);
+        $this->get($url)->assertOk()->assertSee('Vai a Exame de Recurso em: História')->assertSee("recurso[{$historia->id}]", false);
+
+        $this->post(route('pautas.recurso'), ['matricula_id' => $this->matricula->id, 'recurso' => [$geografia->id => 15]])->assertStatus(422);
+        $this->post(route('pautas.recurso'), ['matricula_id' => $this->matricula->id, 'recurso' => [$historia->id => 25]])->assertSessionHasErrors();
+        $this->post(route('pautas.recurso'), ['matricula_id' => $this->matricula->id, 'recurso' => [$historia->id => 11]])->assertSessionHasNoErrors();
+
+        $this->get($url)->assertOk()->assertSee('Proposta: Transita');
+        $this->assertStringContainsString('11<sup>R</sup>', view('pautas.pdf', $this->dadosDaPauta())->render());
+        $this->assertStringContainsString('11 (R)', view('pdfs.mini-pauta', $this->dadosDaMiniPauta($historia))->render());
+
+        $professor = User::factory()->create(['perfil' => 'professor', 'ativo' => true]);
+        $this->actingAs($professor)->post(route('pautas.recurso'), [])->assertForbidden();
+    }
+
+    public function test_faltas_nao_justificadas_reprovam_quando_a_regra_esta_activa(): void
+    {
+        $config = Configuracao::create(['nome_escola' => 'Escola', 'regra_faltas' => true]);
+        $this->ano->update(['inicio_2_trimestre' => '2027-01-05', 'inicio_3_trimestre' => '2027-04-05']);
+        $this->montarTurma(7, 'I Ciclo');
+        $historia = $this->disciplina('História');
+        $this->notas($historia, [12, 12, 12]);
+        $sala = Sala::create(['codigo' => 'S1', 'capacidade' => 30]);
+        Horario::create(['turma_id' => $this->turma->id, 'disciplina_id' => $historia->id, 'user_id' => $this->direcao->id,
+            'sala_id' => $sala->id, 'dia_semana' => 1, 'hora_inicio' => '08:00', 'hora_fim' => '08:45']);
+        $faltar = fn (string $data, string $estado = 'falta') => Presenca::create([
+            'matricula_id' => $this->matricula->id, 'disciplina_id' => $historia->id, 'data' => $data, 'estado' => $estado,
+        ]);
+        $faltar('2026-10-05');
+        $faltar('2026-10-12');
+        $faltar('2026-10-19', 'falta_justificada');
+        $faltar('2027-01-11'); // outro trimestre
+        $resultado = fn () => $this->dadosDaPauta()['registos']->first()['resultado_anual'];
+
+        $this->assertSame('transita', $resultado()['resultado']);
+        $faltar('2026-10-26');
+        $this->assertSame('repete', $resultado()['resultado']);
+        $this->assertStringContainsString('História (3 no 1.º trimestre)', $resultado()['motivo']);
+
+        $config->update(['regra_faltas' => false]);
+        $this->assertSame('transita', $resultado()['resultado']);
+    }
+
+    public function test_alunos_por_ordem_alfabetica(): void
+    {
+        $this->montarTurma(9, 'I Ciclo');
+        $ana = Aluno::create(['numero_matricula' => '2026-0002', 'nome_completo' => 'Ana Primeira',
+            'data_nascimento' => '2010-01-01', 'sexo' => 'F', 'numero_bi' => 'BI-2', 'estado' => 'ativo']);
+        Matricula::create(['aluno_id' => $ana->id, 'turma_id' => $this->turma->id,
+            'ano_lectivo_id' => $this->ano->id, 'data_matricula' => '2026-09-01', 'estado' => 'ativa']);
+
+        $this->assertSame(['Aluno Teste', 'Ana Primeira'], $this->dadosDaPauta()['registos']->pluck('aluno.nome_completo')->all());
+        $ana->update(['nome_completo' => 'Abel Primeiro']);
+        $this->assertSame(['Abel Primeiro', 'Aluno Teste'], $this->dadosDaPauta()['registos']->pluck('aluno.nome_completo')->all());
     }
 
     private function dadosDaPauta(): array

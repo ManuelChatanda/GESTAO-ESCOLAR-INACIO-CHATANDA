@@ -235,6 +235,8 @@ Route::middleware('auth')->group(function () {
             ->name('pautas.resultado-anual');
         Route::post('pautas/resultado-anual/confirmar', [PautaController::class, 'confirmarResultadosAnuais'])
             ->name('pautas.resultado-anual.confirmar');
+        Route::post('pautas/recurso', [PautaController::class, 'guardarRecurso'])
+            ->name('pautas.recurso');
     });
 
     // ========================================
@@ -339,23 +341,27 @@ Route::middleware('auth')->group(function () {
             ->name('users.toggle');
     });
 
-    Route::get('configuracoes', [App\Http\Controllers\ConfiguracaoController::class, 'edit'])->name('configuracoes.edit');
-    Route::put('configuracoes', [App\Http\Controllers\ConfiguracaoController::class, 'update'])->name('configuracoes.update');
+    Route::middleware('perfil:admin')->group(function () {
+        Route::get('configuracoes', [App\Http\Controllers\ConfiguracaoController::class, 'edit'])->name('configuracoes.edit');
+        Route::put('configuracoes', [App\Http\Controllers\ConfiguracaoController::class, 'update'])->name('configuracoes.update');
+    });
 
 });
 
 // ==========================================
-// ROTA SECRETA DE RENOVAÇÃO DE LICENÇA
+// RENOVAÇÃO DE LICENÇA (credenciais no .env: LICENCA_EMAIL e LICENCA_CODIGO)
 // ==========================================
 Route::get('/renovar-licenca', function () {
     return view('auth.renovar');
 })->name('renovar.form');
 
 Route::post('/renovar-licenca', function (\Illuminate\Http\Request $request) {
-    $emailSecreto = 'dono@tandasoft.com';
-    $codigoSecreto = 'TC-MASTER-2026';
+    $email = (string) config('licenca.email');
+    $codigo = (string) config('licenca.codigo');
 
-    if ($request->email !== $emailSecreto || $request->codigo !== $codigoSecreto) {
+    if ($email === '' || $codigo === ''
+        || ! hash_equals($email, (string) $request->input('email'))
+        || ! hash_equals($codigo, (string) $request->input('codigo'))) {
         return back()->withErrors(['codigo' => 'Email ou código secreto inválido.']);
     }
 
@@ -363,11 +369,11 @@ Route::post('/renovar-licenca', function (\Illuminate\Http\Request $request) {
         'nova_data' => 'required|date|after:today',
     ]);
 
-    $config = \App\Models\Configuracao::first();
+    $config = \App\Models\Configuracao::first() ?? new \App\Models\Configuracao();
     $config->data_expiracao = $request->nova_data;
     $config->save();
 
     return redirect()->route('login')->with('sucesso', 'Sistema renovado com sucesso até ' . \Carbon\Carbon::parse($request->nova_data)->format('d/m/Y'));
-})->name('renovar.store');
+})->middleware('throttle:5,1')->name('renovar.store');
 
 require __DIR__.'/auth.php';

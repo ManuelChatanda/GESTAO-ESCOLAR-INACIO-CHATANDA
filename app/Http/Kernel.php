@@ -33,6 +33,7 @@ class Kernel extends HttpKernel
             
             // ✅ NOVO: Verifica a licença em todas as rotas do grupo 'web'
             \App\Http\Middleware\VerificarLicenca::class,
+            \App\Http\Middleware\GarantirUtilizadorAtivo::class,
         ],
 
         'api' => [

@@ -73,7 +73,7 @@ class NotaController extends Controller
                         ->where('turma_id', $turmaSelecionada->id)
                         ->where('ano_lectivo_id', $turmaSelecionada->ano_lectivo_id)
                         ->where('estado', 'ativa')
-                        ->orderBy('id')
+                        ->porNomeDoAluno()
                         ->get();
 
                     $notas = Nota::whereIn('matricula_id', $matriculas->pluck('id'))
@@ -89,7 +89,7 @@ class NotaController extends Controller
                         && CalculadoraResultadoAnual::temExame($ordemClasse, $disciplina->tem_exame);
 
                     if ($periodo === '3_trimestre' && ! $criterios['qualitativo']) {
-                        $mediasFinais = $this->mediasFinais($matriculas, $disciplina, $ordemClasse);
+                        $mediasFinais = $this->mediasFinais($matriculas, $disciplina);
                     }
 
                     $pautaBloqueada = PautaFechamento::where('turma_id', $turmaSelecionada->id)
@@ -362,7 +362,7 @@ class NotaController extends Controller
             ->where('turma_id', $turma->id)
             ->where('ano_lectivo_id', $turma->ano_lectivo_id)
             ->where('estado', 'ativa')
-            ->orderBy('id')
+            ->porNomeDoAluno()
             ->get();
 
         $periodos = [
@@ -406,7 +406,7 @@ class NotaController extends Controller
             'temExame' => ! $criterios['qualitativo']
                 && CalculadoraResultadoAnual::temExame((int) ($turma->classe?->ordem ?? 0), $disciplina->tem_exame),
             'mediasFinais' => $dados['periodo'] === '3_trimestre' && ! $criterios['qualitativo']
-                ? $this->mediasFinais($matriculas, $disciplina, (int) ($turma->classe?->ordem ?? 0))
+                ? $this->mediasFinais($matriculas, $disciplina)
                 : collect(),
             'periodos' => $periodos,
             'periodo' => $dados['periodo'],
@@ -425,26 +425,13 @@ class NotaController extends Controller
     }
 
     /**
-     * MFD/MFED de cada matrícula na disciplina, indexada pelo id da matrícula.
+     * Média final (e se veio de recurso) na disciplina, indexada pelo id da matrícula.
      */
-    private function mediasFinais($matriculas, Disciplina $disciplina, int $ordemClasse)
+    private function mediasFinais($matriculas, Disciplina $disciplina)
     {
-        return Nota::whereIn('matricula_id', $matriculas->pluck('id'))
-            ->where('disciplina_id', $disciplina->id)
-            ->get()
-            ->groupBy('matricula_id')
-            ->map(function ($notas) use ($disciplina, $ordemClasse) {
-                $notas = $notas->keyBy('periodo');
-
-                return CalculadoraResultadoAnual::mediaFinal(
-                    $ordemClasse,
-                    $disciplina->tem_exame,
-                    $notas->get('1_trimestre')?->media_final,
-                    $notas->get('2_trimestre')?->media_final,
-                    $notas->get('3_trimestre')?->media_final,
-                    $notas->get('3_trimestre')?->exame
-                );
-            });
+        return app(CalculadoraResultadoAnual::class)
+            ->paraMatriculas($matriculas, app(CalculadoraNotas::class))
+            ->map(fn (array $resultado) => $resultado['finais'][$disciplina->id] ?? null);
     }
 
     private function turmaAutorizada(Request $request, int $turmaId): Turma

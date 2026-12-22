@@ -114,6 +114,27 @@
                         {{ $resultado['motivo'] ?? 'Aguarda cálculo do resultado anual.' }}
                     </p>
 
+                    @if ($aluno['recursos']->isNotEmpty())
+                        <form method="POST" action="{{ route('pautas.recurso') }}" class="row g-2 align-items-end mb-3">
+                            @csrf
+                            <input type="hidden" name="matricula_id" value="{{ $aluno['matricula']->id }}">
+                            @foreach ($aluno['recursos'] as $recurso)
+                                <div class="col-auto">
+                                    <label class="form-label small mb-1" for="recurso-{{ $aluno['matricula']->id }}-{{ $recurso['id'] }}">
+                                        Recurso: {{ $recurso['nome'] }}
+                                    </label>
+                                    <input type="number" step="0.01" class="form-control form-control-sm"
+                                           id="recurso-{{ $aluno['matricula']->id }}-{{ $recurso['id'] }}"
+                                           name="recurso[{{ $recurso['id'] }}]" value="{{ $recurso['nota'] }}"
+                                           min="{{ $criterios['minimo'] }}" max="{{ $criterios['maximo'] }}">
+                                </div>
+                            @endforeach
+                            <div class="col-auto">
+                                <button type="submit" class="btn btn-sm btn-outline-primary">Guardar recurso</button>
+                            </div>
+                        </form>
+                    @endif
+
                     <details>
                         <summary class="text-primary" style="cursor: pointer">Ver avaliações por disciplina</summary>
                         <div class="table-responsive mt-2">

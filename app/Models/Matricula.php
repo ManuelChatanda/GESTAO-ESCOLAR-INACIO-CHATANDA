@@ -28,6 +28,14 @@ class Matricula extends Model
         'ano_adiantado' => 'integer',
     ];
 
+    /** Ordem alfabética, como nas pautas. */
+    public function scopePorNomeDoAluno($query)
+    {
+        return $query
+            ->orderBy(Aluno::select('nome_completo')->whereColumn('alunos.id', 'matriculas.aluno_id'))
+            ->orderBy('matriculas.id');
+    }
+
     public function aluno()
     {
         return $this->belongsTo(Aluno::class);

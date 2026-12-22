@@ -14,12 +14,16 @@ class AnoLectivo extends Model
     protected $fillable = [
         'designacao',
         'data_inicio',
+        'inicio_2_trimestre',
+        'inicio_3_trimestre',
         'data_fim',
         'ativo',
     ];
 
     protected $casts = [
         'data_inicio' => 'date',
+        'inicio_2_trimestre' => 'date',
+        'inicio_3_trimestre' => 'date',
         'data_fim' => 'date',
         'ativo' => 'boolean',
     ];

@@ -214,7 +214,8 @@
                                         $nota          = $notas->get($matricula->id);
                                         $notaBloqueada = $pautaBloqueada || (bool) $nota?->bloqueado;
 
-                                        $mediaFinal = $mostrarFinal ? $mediasFinais->get($matricula->id) : null;
+                                        $mediaFinal = $mostrarFinal ? ($mediasFinais->get($matricula->id)['media'] ?? null) : null;
+                                        $porRecurso = $mostrarFinal && ($mediasFinais->get($matricula->id)['recurso'] ?? false);
 
                                         $situacaoExibida = null;
                                         if ($criterios['qualitativo'] && $nota && $nota->classificacao_qualitativa) {
@@ -334,6 +335,7 @@
                                             <td>
                                                 @if ($mediaFinal !== null)
                                                     <strong class="{{ $classCor($mediaFinal) }}">{{ number_format($mediaFinal, 0, ',', '.') }}</strong>
+                                                    @if ($porRecurso)<span class="badge text-bg-info">Recurso</span>@endif
                                                 @else
                                                     <span class="text-muted">—</span>
                                                 @endif

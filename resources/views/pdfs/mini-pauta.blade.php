@@ -56,11 +56,7 @@
         @if (!empty($brasaoBase64))
             <div><img class="crest" src="{{ $brasaoBase64 }}" alt="Brasão"></div>
         @endif
-        <div class="institution">
-            <h1>REPÚBLICA DE ANGOLA</h1>
-            <h1>GOVERNO PROVINCIAL DE LUANDA</h1>
-            <h1>GABINETE PROVINCIAL DA EDUCAÇÃO</h1>
-        </div>
+        @include('pdfs.partials.instituicao')
     </div>
 
     <div class="title"><h2>MINI-PAUTA — {{ $periodoLabel }}</h2></div>
@@ -129,8 +125,9 @@
                             $mfdLabel   = $mfdClassif ? $inicial($mfdClassif) : null;
                             $mfd        = $mfdClassif;
                         } else {
-                            $mfd      = $mediasFinais->get($matricula->id);
-                            $mfdLabel = $mfd === null ? null : number_format($mfd, 0, ',', '.');
+                            $final    = $mediasFinais->get($matricula->id);
+                            $mfd      = $final['media'] ?? null;
+                            $mfdLabel = $mfd === null ? null : number_format($mfd, 0, ',', '.').(($final['recurso'] ?? false) ? ' (R)' : '');
                         }
                     }
                 @endphp
@@ -196,6 +193,9 @@
         </tr>
     </table>
 
-    <div class="regra-aviso">{{ $rotuloRegra }}</div>
+    <div class="regra-aviso">
+        {{ $rotuloRegra }}
+        @if ($mediasFinais->contains(fn ($f) => $f['recurso'] ?? false)) · (R) – Nota do Exame de Recurso @endif
+    </div>
 </body>
 </html>

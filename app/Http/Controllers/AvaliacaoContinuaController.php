@@ -70,7 +70,7 @@ class AvaliacaoContinuaController extends Controller
                     ->where('turma_id', $turmaSelecionada->id)
                     ->where('ano_lectivo_id', $turmaSelecionada->ano_lectivo_id)
                     ->where('estado', 'ativa')
-                    ->orderBy('id')
+                    ->porNomeDoAluno()
                     ->get();
 
                 if ($request->filled('matricula_id')) {

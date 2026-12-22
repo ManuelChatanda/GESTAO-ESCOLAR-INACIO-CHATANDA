@@ -17,11 +17,30 @@ class Configuracao extends Model
         'endereco',
         'logo',
         'data_expiracao',
+        'governo_provincial',
+        'regra_recurso',
+        'regra_transicao_condicional',
+        'regra_faltas',
     ];
     
     protected $casts = [
         'data_expiracao' => 'date',
+        'regra_recurso' => 'boolean',
+        'regra_transicao_condicional' => 'boolean',
+        'regra_faltas' => 'boolean',
     ];
+
+    /** Regras do regulamento que a escola activou. */
+    public static function regrasDeAvaliacao(): array
+    {
+        $config = self::first();
+
+        return [
+            'recurso' => (bool) $config?->regra_recurso,
+            'condicional' => (bool) $config?->regra_transicao_condicional,
+            'faltas' => (bool) $config?->regra_faltas,
+        ];
+    }
 
     // Verifica se a licença ainda é válida
     public static function licencaAtiva(): bool

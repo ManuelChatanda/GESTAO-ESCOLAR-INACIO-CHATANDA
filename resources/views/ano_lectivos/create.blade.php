@@ -63,6 +63,22 @@
                                class="form-control" required>
                     </div>
 
+                    <div class="col-md-4">
+                        <label for="inicio_2_trimestre" class="form-label">Início do 2.º Trimestre</label>
+                        <input type="date" id="inicio_2_trimestre" name="inicio_2_trimestre"
+                               value="{{ old('inicio_2_trimestre') }}"
+                               class="form-control">
+                        <small class="text-muted">Usado para contar as faltas.</small>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="inicio_3_trimestre" class="form-label">Início do 3.º Trimestre</label>
+                        <input type="date" id="inicio_3_trimestre" name="inicio_3_trimestre"
+                               value="{{ old('inicio_3_trimestre') }}"
+                               class="form-control">
+                        <small class="text-muted">Usado para contar as faltas.</small>
+                    </div>
+
                     <div class="col-12">
                         <div class="form-check">
                             <input type="checkbox" name="ativo" value="1" id="ativo"

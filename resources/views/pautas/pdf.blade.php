@@ -59,11 +59,7 @@
         @if (!empty($brasaoBase64))
             <img class="crest" src="{{ $brasaoBase64 }}" alt="Brasão da República de Angola">
         @endif
-        <div class="institution">República de Angola</div>
-        <div class="institution">Governo Provincial da Educação</div>
-        @if ($escola?->nome_escola)
-            <div class="institution">{{ $escola->nome_escola }}</div>
-        @endif
+        @include('pdfs.partials.instituicao')
     </div>
 
     <div class="title">PAUTA GERAL FINAL</div>
@@ -110,11 +106,12 @@
                 @php
                     $resultadoAnual = $registo['resultado_anual'];
                     $resultadoCodigo = $resultadoAnual['resultado'] ?? 'pendente';
+                    $condicional = str_starts_with((string) ($resultadoAnual['motivo'] ?? ''), \App\Services\CalculadoraResultadoAnual::TRANSICAO_CONDICIONAL);
                     $resultadoLabel = match ($resultadoCodigo) {
-                        'transita' => 'TRANSITA',
+                        'transita' => $condicional ? 'TRANSITA (C)' : 'TRANSITA',
                         'conclui' => 'CONCLUI',
                         'repete' => 'N/TRANSITA',
-                        'pendente' => 'Pendente',
+                        'pendente' => empty($resultadoAnual['recurso']) ? 'Pendente' : 'RECURSO',
                         default => ucfirst(str_replace('_', ' ', $resultadoCodigo)),
                     };
                     $resultadoClasse = match ($resultadoCodigo) {
@@ -138,7 +135,7 @@
                             <td class="{{ $corNota($exame) }}">{{ $exame === null ? '—' : rtrim(rtrim(number_format((float) $exame, 2, ',', ''), '0'), ',') }}</td>
                         @endif
                         @php($final = $criterios['qualitativo'] ? ($resultadoDisciplina['classificacao_anual'] ?? null) : ($resultadoDisciplina['media_anual'] ?? null))
-                        <td class="final {{ $corNota($final) }}">{{ $formatar($final) }}</td>
+                        <td class="final {{ $corNota($final) }}">{{ $formatar($final) }}@if ($resultadoDisciplina['recurso'] ?? false)<sup>R</sup>@endif</td>
                     @endforeach
                     <td class="{{ $resultadoClasse }}">
                         {{ $resultadoLabel }}
@@ -161,6 +158,12 @@
                 · EX – Exame Nacional ·
                 MFED = {{ (1 - $pesoExame) * 100 }}% × MT3 + {{ $pesoExame * 100 }}% × EX
             @endif
+        @endif
+        @if ($registos->contains(fn ($r) => collect($r['resultados'])->contains('recurso', true)))
+            · <sup>R</sup> – Nota do Exame de Recurso
+        @endif
+        @if ($registos->contains(fn ($r) => str_starts_with((string) ($r['resultado_anual']['motivo'] ?? ''), \App\Services\CalculadoraResultadoAnual::TRANSICAO_CONDICIONAL)))
+            · (C) – Condicional, sujeito a Exame Extraordinário
         @endif
     </div>
 

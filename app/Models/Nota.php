@@ -18,6 +18,7 @@ class Nota extends Model
         'prova_professor',
         'prova_trimestral',
         'exame',
+        'recurso',
         'media_final',
         'situacao',
         'mac_qualitativa',
@@ -35,6 +36,7 @@ class Nota extends Model
         'prova_professor' => 'decimal:2',
         'prova_trimestral' => 'decimal:2',
         'exame' => 'decimal:2',
+        'recurso' => 'decimal:2',
         'media_final' => 'decimal:2',
         'bloqueado' => 'boolean',
     ];
