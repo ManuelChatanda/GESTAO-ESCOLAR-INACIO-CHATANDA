@@ -36,16 +36,17 @@
 </head>
 <body>
     @php
-        $nomeClasse    = $turma->classe->nome ?? '';
-        $ordemClasse   = (int) ($turma->classe->ordem ?? 0);
-        $isClasseExame = (bool) preg_match('/(^|\D)(6|9|12)\s*[ªa]/u', $nomeClasse)
-                         || in_array($ordemClasse, [6, 9, 12], true);
-        $is12Classe    = (bool) preg_match('/(^|\D)12\s*[ªa]/u', $nomeClasse) || $ordemClasse === 12;
-        $pesoExame     = $is12Classe ? 0.5 : 0.4;
-        $pesoMT3       = 1 - $pesoExame;
-        $rotuloRegra   = $isClasseExame
-            ? sprintf('Classe de exame — MFED = %d%% × MT3 + %d%% × Exame Nacional', $pesoMT3 * 100, $pesoExame * 100)
-            : 'Classe de transição — MFD = média das médias trimestrais';
+        $ordemClasse = (int) ($turma->classe->ordem ?? 0);
+        $pesoExame   = \App\Services\CalculadoraResultadoAnual::pesoExame($ordemClasse);
+        $rotuloFinal = $criterios['qualitativo'] ? 'CF' : ($temExame ? 'MFED' : 'MFD');
+        $rotuloRegra = match (true) {
+            $criterios['qualitativo'] => 'E – Excelente · B – Bom · S – Suficiente · I – Insuficiente · CF – Classificação final (3.º trimestre)',
+            $temExame => sprintf('Disciplina com Exame Nacional — MFED = %d%% × MT3 + %d%% × Exame', (1 - $pesoExame) * 100, $pesoExame * 100),
+            default => 'MFD = (MT1 + MT2 + MT3) / 3',
+        };
+
+        // Só a inicial: o nome completo não cabe nas colunas (ver legenda no rodapé).
+        $inicial = fn ($classificacao) => $classificacao ? mb_strtoupper(mb_substr($classificacao, 0, 1)) : '—';
 
         // MFD/MFED só no 3º trimestre
         $mostrarMfd = $periodo === '3_trimestre';
@@ -88,7 +89,10 @@
                 <th colspan="4" class="bg-yellow">1º TRIMESTRE</th>
                 <th colspan="4" class="bg-yellow">2º TRIMESTRE</th>
                 <th colspan="4" class="bg-yellow">3º TRIMESTRE</th>
-                <th rowspan="2" class="mfd bg-yellow">{{ $isClasseExame ? 'MFED' : 'MFD' }}</th>
+                @if ($temExame)
+                    <th rowspan="2" class="mfd bg-yellow">EXAME</th>
+                @endif
+                <th rowspan="2" class="mfd bg-yellow">{{ $rotuloFinal }}</th>
                 <th rowspan="2" class="observation bg-yellow">OBSERVAÇÃO</th>
             </tr>
             <tr>
@@ -110,8 +114,8 @@
             @forelse ($matriculas as $matricula)
                 @php
                     $notasMatricula  = $notas->get($matricula->id, collect());
-                    $classeCorNota   = fn ($valor) => $criterios['maximo'] === 20 && $valor !== null
-                        ? ((float) $valor < 10 ? 'nota-negativa' : 'nota-positiva')
+                    $classeCorNota   = fn ($valor) => $valor !== null
+                        ? ((float) $valor < $criterios['aprovacao'] ? 'nota-negativa' : 'nota-positiva')
                         : '';
                     $notaSelecionada = $notasMatricula->get($periodo);
 
@@ -122,24 +126,11 @@
                     if ($mostrarMfd) {
                         if ($criterios['qualitativo']) {
                             $mfdClassif = $notaSelecionada?->classificacao_qualitativa;
-                            $mfdLabel   = $mfdClassif ? \App\Services\CalculadoraNotas::nomeClassificacao($mfdClassif) : null;
+                            $mfdLabel   = $mfdClassif ? $inicial($mfdClassif) : null;
                             $mfd        = $mfdClassif;
-                        } elseif ($isClasseExame) {
-                            $mt3   = $notasMatricula->get('3_trimestre')?->media_final;
-                            $exame = $notasMatricula->get('3_trimestre')?->exame;
-
-                            if ($mt3 !== null && $exame !== null) {
-                                $mfd      = $pesoMT3 * (float) $mt3 + $pesoExame * (float) $exame;
-                                $mfdLabel = number_format($mfd, 0, ',', '.');
-                            }
                         } else {
-                            $medias = collect($periodos)
-                                ->map(fn ($_, $p) => $notasMatricula->get($p)?->media_final)
-                                ->filter(fn ($v) => $v !== null && $v !== '');
-                            if ($medias->count() === 3) {
-                                $mfd = $medias->avg();
-                                $mfdLabel = number_format((float) $mfd, 0, ',', '.');
-                            }
+                            $mfd      = $mediasFinais->get($matricula->id);
+                            $mfdLabel = $mfd === null ? null : number_format($mfd, 0, ',', '.');
                         }
                     }
                 @endphp
@@ -163,11 +154,11 @@
                             <td></td>
                             <td></td>
                         @elseif ($isQualitativo)
-                            <td>{{ \App\Services\CalculadoraNotas::nomeClassificacao($notaTrimestre->mac_qualitativa) ?: '—' }}</td>
-                            <td>{{ \App\Services\CalculadoraNotas::nomeClassificacao($notaTrimestre->prova_professor_qualitativa) ?: '—' }}</td>
-                            <td>{{ \App\Services\CalculadoraNotas::nomeClassificacao($notaTrimestre->prova_trimestral_qualitativa) ?: '—' }}</td>
+                            <td>{{ $inicial($notaTrimestre->mac_qualitativa) }}</td>
+                            <td>{{ $inicial($notaTrimestre->prova_professor_qualitativa) }}</td>
+                            <td>{{ $inicial($notaTrimestre->prova_trimestral_qualitativa) }}</td>
                             <td class="{{ $situacaoTrimestre === 'reprovado' ? 'negative' : ($situacaoTrimestre === 'aprovado' ? 'positive' : '') }}">
-                                {{ \App\Services\CalculadoraNotas::nomeClassificacao($notaTrimestre->classificacao_qualitativa) ?: '—' }}
+                                {{ $inicial($notaTrimestre->classificacao_qualitativa) }}
                             </td>
                         @else
                             <td class="{{ $classeCorNota($notaTrimestre->mac) }}">{{ $notaTrimestre->mac ?? '—' }}</td>
@@ -179,11 +170,15 @@
                         @endif
                     @endforeach
 
+                    @if ($temExame)
+                        @php($notaExame = $mostrarMfd ? $notaSelecionada?->exame : null)
+                        <td class="{{ $classeCorNota($notaExame) }}">{{ $notaExame ?? '—' }}</td>
+                    @endif
                     <td class="{{ $mostrarMfd && !$criterios['qualitativo'] ? $classeCorNota($mfd) : '' }}">{{ $mfdLabel ?? '—' }}</td>
                     <td class="observation">{{ $notaSelecionada?->apreciacao_descritiva ?? '' }}</td>
                 </tr>
             @empty
-                <tr><td colspan="17" class="bg-white">Não há matrículas activas nesta turma.</td></tr>
+                <tr><td colspan="{{ $temExame ? 17 : 16 }}" class="bg-white">Não há matrículas activas nesta turma.</td></tr>
             @endforelse
         </tbody>
     </table>

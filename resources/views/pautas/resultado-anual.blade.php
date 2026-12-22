@@ -127,7 +127,7 @@
                                         @if ($classeExame)
                                             <th>Exame</th>
                                         @endif
-                                        <th>{{ $classeExame ? 'MFED' : 'MFD' }}</th>
+                                        <th>{{ $classeExame ? 'MFD / MFED' : 'MFD' }}</th>
                                         <th>Situação</th>
                                     </tr>
                                 </thead>
@@ -139,7 +139,7 @@
                                                 <td>{{ $valor ?? '—' }}</td>
                                             @endforeach
                                             @if ($classeExame)
-                                                <td>{{ $detalhe['exame'] ?? '—' }}</td>
+                                                <td>{{ $detalhe['tem_exame'] ? ($detalhe['exame'] ?? '—') : 'Sem exame' }}</td>
                                             @endif
                                             <td>{{ $detalhe['mfd'] ?? '—' }}</td>
                                             <td>{{ $detalhe['situacao'] }}</td>

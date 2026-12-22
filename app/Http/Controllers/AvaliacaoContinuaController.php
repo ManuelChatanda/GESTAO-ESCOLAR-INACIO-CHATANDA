@@ -7,6 +7,7 @@ use App\Models\Disciplina;
 use App\Models\Matricula;
 use App\Models\Nota;
 use App\Models\PautaFechamento;
+use App\Models\ResultadoAnual;
 use App\Models\Turma;
 use App\Services\CalculadoraNotas;
 use Illuminate\Http\Request;
@@ -119,8 +120,12 @@ class AvaliacaoContinuaController extends Controller
             'observacao'     => ['nullable', 'string', 'max:500'],
         ]);
 
-        $matricula  = Matricula::with('turma')->findOrFail($dados['matricula_id']);
+        $matricula  = Matricula::with('turma.classe.nivelEnsino')->findOrFail($dados['matricula_id']);
         $utilizador = $request->user();
+
+        // O MAC tem de respeitar a escala da classe (0–20, ou 1–10 no Ensino Primário).
+        $criterios = $this->criterios($matricula);
+        $request->validate(['nota' => ['numeric', "between:{$criterios['minimo']},{$criterios['maximo']}"]]);
 
         if ($utilizador->isProfessor()) {
             abort_unless(
@@ -160,7 +165,28 @@ class AvaliacaoContinuaController extends Controller
         $utilizador = $request->user();
         abort_unless($utilizador->isDirecao() || $utilizador->isProfessor(), 403);
 
+        $turma = Matricula::with('turma')->findOrFail($avaliacao->matricula_id)->turma;
+
+        if ($utilizador->isProfessor()) {
+            abort_unless(
+                $turma->disciplinas()
+                    ->whereKey($avaliacao->disciplina_id)
+                    ->wherePivot('user_id', $utilizador->id)
+                    ->exists(),
+                403
+            );
+        }
+
         abort_if($avaliacao->bloqueado, 422, 'Esta avaliação está bloqueada.');
+        abort_if(
+            PautaFechamento::where('turma_id', $turma->id)
+                ->where('disciplina_id', $avaliacao->disciplina_id)
+                ->where('periodo', $avaliacao->periodo)
+                ->where('bloqueado', true)
+                ->exists(),
+            422,
+            'Esta pauta está fechada. Não é possível remover avaliações.'
+        );
 
         $matriculaId  = (int) $avaliacao->matricula_id;
         $disciplinaId = (int) $avaliacao->disciplina_id;
@@ -196,15 +222,35 @@ class AvaliacaoContinuaController extends Controller
 
         $nota->ano_lectivo_id = $anoLectivoId;
 
-        if ($nota->mac !== null && $nota->prova_professor !== null && $nota->prova_trimestral !== null) {
-            $nota->media_final = round(
-                ((float) $nota->mac + (float) $nota->prova_professor + (float) $nota->prova_trimestral) / 3
+        $criterios = $this->criterios(Matricula::with('turma.classe.nivelEnsino')->findOrFail($matriculaId));
+
+        if (! $criterios['qualitativo']) {
+            $calculadora = app(CalculadoraNotas::class);
+            $media = $calculadora->mediaPeriodo(
+                $nota->mac === null ? null : (float) $nota->mac,
+                $nota->prova_professor === null ? null : (float) $nota->prova_professor,
+                $nota->prova_trimestral === null ? null : (float) $nota->prova_trimestral
             );
-        } else {
-            $nota->media_final = null;
+            $nota->media_final = $media;
+            $nota->situacao = $calculadora->situacao($media, $criterios['aprovacao']);
+            $nota->classificacao_qualitativa = $calculadora->classificacao($media, $criterios['primario']);
         }
 
         $nota->save();
+
+        if ($nota->wasChanged()) {
+            ResultadoAnual::anularConfirmacao($matriculaId);
+        }
+    }
+
+    private function criterios(Matricula $matricula): array
+    {
+        $classe = $matricula->turma?->classe;
+
+        return app(CalculadoraNotas::class)->criterios(
+            $classe?->nivelEnsino?->nome,
+            $classe?->ordem === null ? null : (int) $classe->ordem
+        );
     }
 
     private function disciplinasCurriculares(Turma $turma)

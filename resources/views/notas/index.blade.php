@@ -3,17 +3,16 @@
         $ordemClasseAtual = (int) ($turmaSelecionada->classe->ordem ?? 0);
         $isClasseExame    = $turmaSelecionada && in_array($ordemClasseAtual, [6, 9, 12], true);
         $periodoAtual     = request('periodo');
-        $mostrarExame     = $isClasseExame && $periodoAtual === '3_trimestre';
-        $mostrarMfed      = $mostrarExame;
-
-        $pesoExameMfd     = $ordemClasseAtual === 12 ? 0.5 : 0.4;
-        $pesoMT3Mfd       = 1 - $pesoExameMfd;
+        $mostrarExame     = $temExame;
+        $mostrarFinal     = $periodoAtual === '3_trimestre' && $criterios && ! $criterios['qualitativo'];
+        $rotuloFinal      = $temExame ? 'MFED' : 'MFD';
 
         $ehDirecao = in_array(Auth::user()->perfil, ['admin', 'direcao'], true);
 
-        $classCor = function ($v) {
-            if ($v === null) return '';
-            return (float) $v < 10 ? 'nota-negativa' : 'nota-positiva';
+        $notaPositiva = $criterios['aprovacao'] ?? 10;
+        $classCor = function ($v) use ($notaPositiva) {
+            if ($v === null || $v === '') return '';
+            return (float) $v < $notaPositiva ? 'nota-negativa' : 'nota-positiva';
         };
 
         $linkAvaliacoes = fn ($matriculaId = null) => route('avaliacoes.index', [
@@ -55,8 +54,10 @@
                 arredondada à unidade. Aprovação a partir de {{ $criterios['aprovacao'] }}.
                 @if ($isClasseExame)
                     <br>
-                    <strong>Classe de exame:</strong> no 3.º trimestre,
-                    <strong>{{ $ordemClasseAtual === 12 ? 'MFED = 0,5 × MT3 + 0,5 × Exame' : 'MFED = 0,6 × MT3 + 0,4 × Exame' }}</strong>.
+                    <strong>Classe de exame:</strong> nas disciplinas com Exame Nacional, no 3.º trimestre,
+                    <strong>{{ $ordemClasseAtual === 12 ? 'MFED = 0,5 × MT3 + 0,5 × Exame' : 'MFED = 0,6 × MT3 + 0,4 × Exame' }}</strong>;
+                    nas restantes, <strong>MFD = (MT1 + MT2 + MT3) / 3</strong>.
+                    As disciplinas com exame definem-se em <em>Disciplinas</em>.
                 @endif
                 <br>
                 <small class="text-muted">
@@ -191,8 +192,8 @@
 
                                         <th>Média Trim.</th>
 
-                                        @if ($mostrarMfed)
-                                            <th>MFED</th>
+                                        @if ($mostrarFinal)
+                                            <th>{{ $rotuloFinal }}</th>
                                         @endif
 
                                         <th>Classificação</th>
@@ -213,18 +214,17 @@
                                         $nota          = $notas->get($matricula->id);
                                         $notaBloqueada = $pautaBloqueada || (bool) $nota?->bloqueado;
 
-                                        $mfedLinha = null;
-                                        if ($mostrarMfed && $nota && $nota->media_final !== null && $nota->exame !== null) {
-                                            $mfedLinha = round(
-                                                $pesoMT3Mfd * (float) $nota->media_final
-                                                + $pesoExameMfd * (float) $nota->exame
-                                            );
-                                        }
+                                        $mediaFinal = $mostrarFinal ? $mediasFinais->get($matricula->id) : null;
 
                                         $situacaoExibida = null;
                                         if ($criterios['qualitativo'] && $nota && $nota->classificacao_qualitativa) {
                                             $situacaoExibida = in_array($nota->classificacao_qualitativa, ['excelente', 'bom', 'suficiente'], true)
                                                 ? 'aprovado' : 'reprovado';
+                                        } elseif ($mostrarFinal) {
+                                            // No 3.º trimestre a situação é a da média final, não a do trimestre.
+                                            $situacaoExibida = $mediaFinal === null
+                                                ? null
+                                                : ($mediaFinal >= $notaPositiva ? 'aprovado' : 'reprovado');
                                         } elseif ($nota) {
                                             $situacaoExibida = $nota->situacao;
                                         }
@@ -329,11 +329,11 @@
                                             </td>
                                         @endif
 
-                                        {{-- ---------- BLOCO MFED ---------- --}}
-                                        @if ($mostrarMfed)
+                                        {{-- ---------- BLOCO MÉDIA FINAL ---------- --}}
+                                        @if ($mostrarFinal)
                                             <td>
-                                                @if ($mfedLinha !== null)
-                                                    <strong class="{{ $classCor($mfedLinha) }}">{{ number_format((float) $mfedLinha, 0, ',', '.') }}</strong>
+                                                @if ($mediaFinal !== null)
+                                                    <strong class="{{ $classCor($mediaFinal) }}">{{ number_format($mediaFinal, 0, ',', '.') }}</strong>
                                                 @else
                                                     <span class="text-muted">—</span>
                                                 @endif
@@ -418,12 +418,12 @@
     </style>
 
     <script>
-        const notaMaxima = {{ $criterios['maximo'] ?? 'null' }};
+        const notaPositiva = {{ $criterios['aprovacao'] ?? 'null' }};
         const actualizarCorNota = (campo) => {
-            if (notaMaxima !== 20) return;
+            if (notaPositiva === null) return;
             const valor = Number(campo.value);
-            campo.classList.toggle('nota-negativa', campo.value !== '' && valor < 10);
-            campo.classList.toggle('nota-positiva', campo.value !== '' && valor >= 10);
+            campo.classList.toggle('nota-negativa', campo.value !== '' && valor < notaPositiva);
+            campo.classList.toggle('nota-positiva', campo.value !== '' && valor >= notaPositiva);
         };
         document.querySelectorAll('.nota-input').forEach((campo) => {
             actualizarCorNota(campo);

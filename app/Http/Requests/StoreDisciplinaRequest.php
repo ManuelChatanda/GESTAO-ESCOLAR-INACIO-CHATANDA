@@ -33,6 +33,7 @@ class StoreDisciplinaRequest extends FormRequest
             ],
             'classe_id' => 'required|exists:classes,id',
             'curso_id' => 'nullable|exists:cursos,id',
+            'tem_exame' => 'nullable|boolean',
         ];
     }
 

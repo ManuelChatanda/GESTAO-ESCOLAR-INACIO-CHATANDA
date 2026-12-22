@@ -14,6 +14,49 @@ class CalculadoraResultadoAnual
 
     public const CLASSES_EXAME = [6, 9, 12];
 
+    public static function temExame(int $ordemClasse, bool $disciplinaComExame): bool
+    {
+        return $disciplinaComExame && in_array($ordemClasse, self::CLASSES_EXAME, true);
+    }
+
+    public static function pesoExame(int $ordemClasse): float
+    {
+        return $ordemClasse === 12 ? 0.5 : 0.4;
+    }
+
+    /**
+     * Média final da disciplina, arredondada à unidade.
+     *
+     * Com Exame Nacional: MFED = peso × MT3 + peso × Exame.
+     * Sem Exame Nacional (também nas classes de exame): MFD = (MT1 + MT2 + MT3) / 3.
+     * Devolve null enquanto faltar alguma das notas.
+     */
+    public static function mediaFinal(
+        int $ordemClasse,
+        bool $disciplinaComExame,
+        mixed $mt1,
+        mixed $mt2,
+        mixed $mt3,
+        mixed $exame = null
+    ): ?float {
+        if ($mt1 === null || $mt2 === null || $mt3 === null) {
+            return null;
+        }
+
+        if (! self::temExame($ordemClasse, $disciplinaComExame)) {
+            return round(((float) $mt1 + (float) $mt2 + (float) $mt3) / 3);
+        }
+
+        if ($exame === null) {
+            return null;
+        }
+
+        $peso = self::pesoExame($ordemClasse);
+
+        // O arredondamento intermédio elimina o erro de vírgula flutuante em valores x,5.
+        return round(round((1 - $peso) * (float) $mt3 + $peso * (float) $exame, 4));
+    }
+
     public function paraMatricula(Matricula $matricula, CalculadoraNotas $calculadora): array
     {
         return $this->paraMatriculas(collect([$matricula]), $calculadora)->get($matricula->id);
@@ -60,6 +103,7 @@ class CalculadoraResultadoAnual
             $dadosDisciplinas = ($disciplinasPorTurma[$turma?->id] ?? collect())
                 ->map(fn (Disciplina $d) => [
                     'nome' => $d->nome,
+                    'tem_exame' => $d->tem_exame,
                     'trimestres' => array_map(function (string $p) use ($d, $notasMatricula) {
                         $n = $notasMatricula->get("{$d->id}:{$p}");
                         return [
@@ -124,10 +168,6 @@ class CalculadoraResultadoAnual
             return $this->pendente('Não há disciplinas para avaliar.');
         }
 
-        $isExame   = in_array($ordemClasse, self::CLASSES_EXAME, true);
-        $pesoExame = $isExame ? ($ordemClasse === 12 ? 0.5 : 0.4) : 0.0;
-        $pesoMT3   = 1 - $pesoExame;
-
         $insuficientes = [];
 
         foreach ($disciplinas as $disciplina) {
@@ -155,30 +195,19 @@ class CalculadoraResultadoAnual
                 continue;
             }
 
-            // ---- classe de exame: MT1, MT2, MT3 são media_final; MFED = peso×MT3 + pesoExame×Exame ----
-            if ($isExame) {
-                $mt1   = $trimestres[0]['media'] ?? null;
-                $mt2   = $trimestres[1]['media'] ?? null;
-                $mt3   = $trimestres[2]['media'] ?? null;
-                $exame = $trimestres[2]['exame'] ?? null;
+            // ---- quantitativo ----
+            [$mt1, $mt2, $mt3] = array_map(fn ($t) => $t['media'] ?? null, $trimestres);
+            $exame = $trimestres[2]['exame'] ?? null;
+            $comExame = (bool) ($disciplina['tem_exame'] ?? true);
 
-                if ($mt1 === null || $mt2 === null || $mt3 === null) {
-                    return $this->pendente("Faltam as médias trimestrais de \"{$disciplina['nome']}\".");
-                }
-                if ($exame === null) {
-                    return $this->pendente("Falta a nota do Exame Nacional de \"{$disciplina['nome']}\".");
-                }
+            if ($mt1 === null || $mt2 === null || $mt3 === null) {
+                return $this->pendente("Faltam as médias trimestrais de \"{$disciplina['nome']}\".");
+            }
+            if (self::temExame($ordemClasse, $comExame) && $exame === null) {
+                return $this->pendente("Falta a nota do Exame Nacional de \"{$disciplina['nome']}\".");
+            }
 
-                $mediaAnual = round($pesoMT3 * (float) $mt3 + $pesoExame * (float) $exame);
-            }
-            // ---- transição: média simples dos 3 trimestres ----
-            else {
-                $notas = array_map(fn ($t) => $t['media'] ?? null, $trimestres);
-                if (in_array(null, $notas, true)) {
-                    return $this->pendente('Faltam médias trimestrais em uma ou mais disciplinas.');
-                }
-                $mediaAnual = round(array_sum(array_map('floatval', $notas)) / 3);
-            }
+            $mediaAnual = self::mediaFinal($ordemClasse, $comExame, $mt1, $mt2, $mt3, $exame);
 
             $limite = $limiteAprovacao ?? ($ordemClasse <= 6 ? 5 : 10);
             if ($mediaAnual < $limite) {

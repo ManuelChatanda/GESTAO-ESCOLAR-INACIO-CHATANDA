@@ -191,7 +191,14 @@ A configuração inicial segue como referência o Regulamento da Avaliação das
 - Ensino Secundário: registo combinado, com escala quantitativa de 0 a 20 e os níveis Excelente, Bom, Suficiente, Insuficiente e Mau.
 - As classificações numéricas são arredondadas à unidade. A apreciação descritiva acompanha o percurso avaliativo.
 
-O sistema calcula, nesta configuração inicial, a média trimestral a partir de MAC, prova do professor e prova trimestral. A pauta final agrupa os resultados dos três trimestres por disciplina e não calcula uma média anual oficial. Antes de emitir documentos oficiais, a Direcção Pedagógica deve confirmar a fórmula aplicável no Anexo III do regulamento e os modelos oficiais de mini-pauta e pauta. Os valores de exame registados no sistema não substituem o registo de Exame Nacional.
+O sistema calcula, nesta configuração inicial, a média trimestral a partir de MAC, prova do professor e prova trimestral. A média final de cada disciplina é calculada assim:
+
+- **MFD** = (MT1 + MT2 + MT3) / 3, nas disciplinas sem Exame Nacional.
+- **MFED** = 60% × MT3 + 40% × Exame na 6.ª e 9.ª Classes, e 50% × MT3 + 50% × Exame na 12.ª, só nas disciplinas com Exame Nacional.
+
+Em **Disciplinas**, o campo **Exame Nacional** indica se a disciplina tem exame. O valor inicial segue o Decreto Executivo n.º 81/26: Língua Portuguesa e Matemática na 6.ª e na 9.ª, e a lista de disciplinas da 12.ª. Se num ano não houver exame, escolha **Não**; note que a alteração se aplica também às pautas de anos anteriores.
+
+Antes de emitir documentos oficiais, a Direcção Pedagógica deve confirmar a fórmula aplicável no Anexo III do regulamento e os modelos oficiais de mini-pauta e pauta.
 
 ### 6.3 Fechar e reabrir uma pauta
 
@@ -204,15 +211,15 @@ Administração ou direção pode fechar a pauta de uma turma, disciplina e trim
 3. Confira alunos e disciplinas.
 4. Descarregue o PDF para revisão. A pauta usa o brasão da República de Angola e agrupa os três trimestres por disciplina. Resultados ainda não confirmados aparecem como propostas.
 
-O PDF é emitido em A3 horizontal. As propostas usam uma média simples das três médias trimestrais nas classes numéricas; não representam uma média anual oficial e não substituem a validação de exames nacionais/extraordinários, assiduidade ou regras específicas do curso.
+O PDF é emitido em A3 horizontal. As propostas usam a MFD ou a MFED de cada disciplina (ver 6.2) e não substituem a validação de exames de recurso/extraordinários, assiduidade ou regras específicas do curso.
 
 ### 6.5 Consultar o resultado anual automático
 
 Administração ou direção pode consultar **Ver resultados calculados** na Pauta Final. Depois de fechar os três períodos de todas as disciplinas da turma, pode confirmar em lote os resultados calculáveis; não é necessário decidir aluno por aluno. Casos pendentes não são confirmados e não permitem renovação.
 
-O sistema calcula Transita, Repete ou Conclui para os casos cobertos pelas regras programadas e mostra a classe de destino. Quando faltam médias/classificações, a classe seguinte não está configurada, há uma condição específica do curso ou é necessário um Exame Nacional sem registo próprio, o resultado aparece automaticamente como Pendente de revisão. Corrija/cadastre os dados necessários; não escolha manualmente a situação do aluno.
+O sistema calcula Transita, Repete ou Conclui para os casos cobertos pelas regras programadas e mostra a classe de destino. Quando faltam médias/classificações, a classe seguinte não está configurada, há uma condição específica do curso ou falta a nota de um Exame Nacional, o resultado aparece automaticamente como Pendente de revisão. Corrija/cadastre os dados necessários; não escolha manualmente a situação do aluno.
 
-O cálculo atual usa uma média simples das médias trimestrais nas classes numéricas e as classificações registadas nas classes qualitativas. Nas classes numéricas sem Exame Nacional integrado, a regra operacional configurada exige que cada disciplina alcance a positiva; uma negativa gera a proposta “Repete”. Esta regra foi configurada conforme a orientação da escola e ainda deve ser confrontada com o texto integral do Anexo III antes de ser considerada critério legal certificado. A confirmação em lote não substitui essa validação. Exames nacionais/extraordinários, assiduidade e ocorrências disciplinares ainda não estão integrados no cálculo. A 9.ª e a 12.ª Classes ficam pendentes porque o Exame Nacional não tem um campo separado. Se uma nota for alterada, a confirmação anual é anulada e a turma deve ser revista e confirmada novamente.
+O cálculo atual usa a MFD ou a MFED nas classes numéricas e as classificações registadas nas classes qualitativas. Nas classes numéricas, a regra operacional configurada exige que cada disciplina alcance a positiva; uma negativa gera a proposta “Repete”. Esta regra foi configurada conforme a orientação da escola e ainda deve ser confrontada com o texto integral do Anexo III antes de ser considerada critério legal certificado. A confirmação em lote não substitui essa validação. Exames de recurso/extraordinários, assiduidade e ocorrências disciplinares ainda não estão integrados no cálculo. Na 6.ª, 9.ª e 12.ª Classes o aluno fica pendente enquanto faltar a nota de exame numa disciplina com Exame Nacional. Se uma nota for alterada, a confirmação anual é anulada e a turma deve ser revista e confirmada novamente.
 
 ### 6.6 Registar e consultar assiduidade
 
