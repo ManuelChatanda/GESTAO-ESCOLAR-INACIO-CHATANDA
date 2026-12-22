@@ -99,7 +99,7 @@
                             <input type="file" name="logo" id="logoInput"
                                    class="form-control @error('logo') is-invalid @enderror"
                                    accept=".jpg,.jpeg,.png,image/jpeg,image/png">
-                            <div class="form-text">JPG ou PNG. Tamanho máximo: 2 MB.</div>
+                            <div class="form-text">PNG (com fundo transparente, de preferência) ou JPG, em alta resolução. Tamanho máximo: {{ str_replace('.', ',', round(\App\Services\Modelos\ImagemDocumento::limiteKb() / 1024, 1)) }} MB.</div>
                             @error('logo')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-md-5">

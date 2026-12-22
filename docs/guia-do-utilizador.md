@@ -165,6 +165,8 @@ A ficha do aluno reúne dados pessoais, matrícula atual, histórico de matrícu
 
 Na ficha, abra **Documentos** para anexar Bilhete de Identidade, certidão, fotografia, certificados, declarações ou outro ficheiro. São aceites PDF, imagens e documentos Word até 10 MB. Os ficheiros são privados e só podem ser descarregados por utilizadores autorizados; informe um título e, se necessário, uma observação.
 
+O admin pode criar os desenhos destes documentos, a partir de uma imagem ou do Word: veja [Modelos de documentos](modelos-de-documentos.md).
+
 O menu **Documentos escolares** permite à Administração, Direcção e Secretaria emitir declarações de notas com os registos dos três trimestres, declarações de frequência sem notas, boletins de um trimestre seleccionado com resumo da assiduidade anual e cartões de estudante. A declaração de notas não exige a selecção de trimestre; o boletim exige. O cartão utiliza a fotografia anexada à ficha quando estiver disponível. O certificado de conclusão só pode ser emitido após a Direcção confirmar o resultado anual como **Conclui**. Os PDFs são modelos de referência e devem ser revistos e assinados conforme as regras da escola antes de uso oficial.
 
 Na ficha da turma, escolha **Lista de Alunos** para consultar ou exportar a relação. Estão disponíveis impressão pelo navegador e downloads em PDF, Excel (`.xlsx`), Word (`.docx`) e CSV. Os arquivos incluem identificação da turma e sala. Confira o ano letivo antes de partilhar; a lista contém dados pessoais.

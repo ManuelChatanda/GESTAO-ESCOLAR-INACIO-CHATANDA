@@ -17,6 +17,7 @@ use App\Http\Controllers\MatriculaController;
 use App\Http\Controllers\NivelEnsinoController;
 use App\Http\Controllers\NotaController;
 use App\Http\Controllers\PautaController;
+use App\Http\Controllers\ModeloDocumentoController;
 use App\Http\Controllers\PresencaController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SalaController;
@@ -103,6 +104,8 @@ Route::middleware('auth')->group(function () {
             ->name('documentos-escolares.boletim');
         Route::get('documentos-escolares/{matricula}/cartao', [DocumentoEscolarController::class, 'cartao'])
             ->name('documentos-escolares.cartao');
+        Route::get('documentos-escolares/{matricula}/outro/{modelo}', [DocumentoEscolarController::class, 'outro'])
+            ->name('documentos-escolares.outro');
 
         Route::post('alunos/renovar-lote', [AlunoController::class, 'renovarLote'])
             ->name('alunos.renovar-lote');
@@ -344,6 +347,23 @@ Route::middleware('auth')->group(function () {
     Route::middleware('perfil:admin')->group(function () {
         Route::get('configuracoes', [App\Http\Controllers\ConfiguracaoController::class, 'edit'])->name('configuracoes.edit');
         Route::put('configuracoes', [App\Http\Controllers\ConfiguracaoController::class, 'update'])->name('configuracoes.update');
+
+        // Modelos de documentos (cartão, certificado, declarações…)
+        Route::controller(ModeloDocumentoController::class)->prefix('modelos-documentos')->name('modelos-documentos.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('criar', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::get('exemplo-word/{tipo}', 'exemploWord')->name('exemplo-word');
+            Route::get('{modelo}/editar', 'edit')->name('edit');
+            Route::put('{modelo}', 'update')->name('update');
+            Route::delete('{modelo}', 'destroy')->name('destroy');
+            Route::patch('{modelo}/estado', 'estado')->name('estado');
+            Route::post('{modelo}/duplicar', 'duplicar')->name('duplicar');
+            Route::match(['get', 'post'], '{modelo}/pre-visualizar', 'previa')->name('previa');
+            Route::post('{modelo}/word', 'substituirWord')->name('word');
+            Route::post('{modelo}/imagens', 'enviarImagem')->name('imagens.store');
+            Route::get('{modelo}/imagens/{ficheiro}', 'verImagem')->name('imagens.show');
+        });
     });
 
 });

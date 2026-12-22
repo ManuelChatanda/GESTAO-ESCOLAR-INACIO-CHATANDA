@@ -7,13 +7,17 @@ use App\Models\Configuracao;
 use App\Models\Disciplina;
 use App\Models\Matricula;
 use App\Models\Mensalidade;
+use App\Models\ModeloDocumento;
 use App\Models\Nota;
 use App\Models\Presenca;
 use App\Models\ResultadoAnual;
 use App\Models\ValorTaxaPorClasse;
 use App\Services\CalculadoraNotas;
+use App\Services\Modelos\CamposDocumento;
+use App\Services\Modelos\GeradorPdfModelo;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -59,7 +63,10 @@ class DocumentoEscolarController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        return view('documentos-escolares.index', compact('matriculas'));
+        return view('documentos-escolares.index', [
+            'matriculas' => $matriculas,
+            'outrosModelos' => ModeloDocumento::where('tipo', 'outro')->where('activo', true)->orderBy('nome')->get(['id', 'nome']),
+        ]);
     }
 
     // ============================================================
@@ -69,24 +76,10 @@ class DocumentoEscolarController extends Controller
     {
         $mensalidade = $this->validarPagamentoDocumento($matricula, 'declaracao_notas');
 
-        $contexto = $this->contexto($matricula);
-        $disciplinas = $this->disciplinasDaMatricula($matricula);
-        $notas = Nota::where('matricula_id', $matricula->id)
-            ->whereIn('periodo', array_keys(self::PERIODOS))
-            ->whereIn('disciplina_id', $disciplinas->pluck('id'))
-            ->get()
-            ->groupBy('periodo')
-            ->map(fn ($notasDoPeriodo) => $notasDoPeriodo->keyBy('disciplina_id'));
-
         return $this->pdf(
+            'declaracao_notas',
             'documentos-escolares.declaracao-notas',
-            [
-                ...$contexto,
-                'disciplinas' => $disciplinas,
-                'notas' => $notas,
-                'criterios' => $this->criterios($matricula, $calculadora),
-                'periodos' => self::PERIODOS,
-            ],
+            $this->dadosDeclaracaoNotas($matricula, $calculadora),
             'declaracao-de-notas.pdf',
             'a4',
             'portrait',
@@ -102,6 +95,7 @@ class DocumentoEscolarController extends Controller
         $mensalidade = $this->validarPagamentoDocumento($matricula, 'declaracao_simples');
 
         return $this->pdf(
+            'declaracao_frequencia',
             'documentos-escolares.declaracao-frequencia',
             $this->contexto($matricula),
             'declaracao-simples.pdf',
@@ -133,6 +127,7 @@ class DocumentoEscolarController extends Controller
         $mensalidade = $this->validarPagamentoDocumento($matricula, 'certificado');
 
         return $this->pdf(
+            'certificado',
             'documentos-escolares.certificado',
             [
                 ...$this->contexto($matricula),
@@ -155,9 +150,66 @@ class DocumentoEscolarController extends Controller
         $dados = $request->validate([
             'periodo' => ['required', Rule::in(array_keys(self::PERIODOS))],
         ]);
+
+        return $this->pdf(
+            'boletim',
+            'documentos-escolares.boletim',
+            $this->dadosBoletim($matricula, $dados['periodo'], $calculadora),
+            'boletim-escolar.pdf',
+            'a4',
+            'portrait',
+            $mensalidade
+        );
+    }
+
+    // ============================================================
+    // 📎 OUTROS DOCUMENTOS CRIADOS PELA ESCOLA (GRATUITOS)
+    // ============================================================
+    public function outro(Matricula $matricula, ModeloDocumento $modelo, GeradorPdfModelo $gerador)
+    {
+        abort_unless($modelo->tipo === 'outro' && $modelo->activo, 404);
+
+        return $gerador->gerar($modelo, $this->dadosDoModelo('outro', $matricula))
+            ->download((Str::slug($modelo->nome) ?: 'documento').'.pdf');
+    }
+
+    /** Dados reais de uma matrícula para um modelo criado pela escola. */
+    public function dadosDoModelo(string $tipo, Matricula $matricula): array
+    {
+        $calculadora = app(CalculadoraNotas::class);
+
+        return CamposDocumento::daMatricula($tipo, match ($tipo) {
+            'declaracao_notas' => $this->dadosDeclaracaoNotas($matricula, $calculadora),
+            'boletim' => $this->dadosBoletim($matricula, '1_trimestre', $calculadora),
+            default => $this->contexto($matricula),
+        });
+    }
+
+    private function dadosDeclaracaoNotas(Matricula $matricula, CalculadoraNotas $calculadora): array
+    {
         $contexto = $this->contexto($matricula);
         $disciplinas = $this->disciplinasDaMatricula($matricula);
-        $notas = $this->notasDoPeriodo($matricula, $disciplinas, $dados['periodo']);
+        $notas = Nota::where('matricula_id', $matricula->id)
+            ->whereIn('periodo', array_keys(self::PERIODOS))
+            ->whereIn('disciplina_id', $disciplinas->pluck('id'))
+            ->get()
+            ->groupBy('periodo')
+            ->map(fn ($notasDoPeriodo) => $notasDoPeriodo->keyBy('disciplina_id'));
+
+        return [
+            ...$contexto,
+            'disciplinas' => $disciplinas,
+            'notas' => $notas,
+            'criterios' => $this->criterios($matricula, $calculadora),
+            'periodos' => self::PERIODOS,
+        ];
+    }
+
+    private function dadosBoletim(Matricula $matricula, string $periodo, CalculadoraNotas $calculadora): array
+    {
+        $contexto = $this->contexto($matricula);
+        $disciplinas = $this->disciplinasDaMatricula($matricula);
+        $notas = $this->notasDoPeriodo($matricula, $disciplinas, $periodo);
         $presencasQuery = Presenca::where('matricula_id', $matricula->id);
         $anoLectivo = $matricula->anoLectivo;
 
@@ -170,21 +222,14 @@ class DocumentoEscolarController extends Controller
 
         $presencas = $presencasQuery->get()->countBy('estado');
 
-        return $this->pdf(
-            'documentos-escolares.boletim',
-            [
-                ...$contexto,
-                'disciplinas' => $disciplinas,
-                'notas' => $notas,
-                'criterios' => $this->criterios($matricula, $calculadora),
-                'periodoLabel' => self::PERIODOS[$dados['periodo']],
-                'presencas' => $presencas,
-            ],
-            'boletim-escolar.pdf',
-            'a4',
-            'portrait',
-            $mensalidade
-        );
+        return [
+            ...$contexto,
+            'disciplinas' => $disciplinas,
+            'notas' => $notas,
+            'criterios' => $this->criterios($matricula, $calculadora),
+            'periodoLabel' => self::PERIODOS[$periodo],
+            'presencas' => $presencas,
+        ];
     }
 
     // ============================================================
@@ -203,6 +248,7 @@ class DocumentoEscolarController extends Controller
         $fotografiaBase64 = $this->imagemBase64($fotografia);
 
         return $this->pdf(
+            'cartao',
             'documentos-escolares.cartao',
             [
                 ...$contexto,
@@ -336,7 +382,7 @@ class DocumentoEscolarController extends Controller
             'anoLectivo' => $matricula->anoLectivo,
             'escola' => $escola,
             'logoBase64' => $logoBase64,
-            'emitidoEm' => now(),
+            'emitidoEm' => now('Africa/Luanda')->locale('pt'),
         ];
     }
 
@@ -397,6 +443,7 @@ class DocumentoEscolarController extends Controller
      * Se o PDF falhar (fonte em falta, memória, etc.), o pagamento NÃO é consumido.
      */
     private function pdf(
+        string $tipo,
         string $view,
         array $dados,
         string $ficheiro,
@@ -405,7 +452,12 @@ class DocumentoEscolarController extends Controller
         ?Mensalidade $mensalidade = null
     ) {
         // 1) Gera o PDF em memória — se falhar aqui, lança excepção e o pagamento fica intacto
-        $pdf = Pdf::loadView($view, $dados)->setPaper($papel, $orientacao);
+        //    Se a escola tiver um modelo seu em uso para este documento, é esse que sai.
+        $modelo = ModeloDocumento::activoPara($tipo);
+        $pdf = $modelo
+            ? app(GeradorPdfModelo::class)->gerar($modelo, CamposDocumento::daMatricula($tipo, $dados))
+            : Pdf::loadView($view, $dados)->setPaper($papel, $orientacao);
+        $pdf->output();
 
         // 2) Só marca como emitido depois de o PDF estar construído
         $mensalidade?->update(['documento_emitido_em' => now()]);

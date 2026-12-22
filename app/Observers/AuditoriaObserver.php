@@ -8,6 +8,7 @@ use App\Models\Despesa;
 use App\Models\FechoCaixa;
 use App\Models\Matricula;
 use App\Models\Mensalidade;
+use App\Models\ModeloDocumento;
 use App\Models\Nota;
 use App\Models\Pagamento;
 use App\Models\ResultadoAnual;
@@ -46,6 +47,7 @@ class AuditoriaObserver
         ResultadoAnual::class => [
             'matricula_id', 'resultado', 'classe_seguinte_id', 'observacao', 'decidido_por', 'decidido_em',
         ],
+        ModeloDocumento::class => ['nome', 'tipo', 'formato', 'largura_mm', 'altura_mm', 'activo', 'updated_at'],
     ];
 
     public function created(Model $model): void

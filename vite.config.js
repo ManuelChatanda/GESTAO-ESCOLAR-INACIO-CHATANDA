@@ -8,6 +8,8 @@ export default defineConfig({
                 'resources/css/app.css',
                 'resources/js/app.js',
                 'resources/js/dashboard.js',
+                'resources/js/modelos/imagem.js',
+                'resources/js/modelos/texto.js',
             ],
             refresh: true,
         }),

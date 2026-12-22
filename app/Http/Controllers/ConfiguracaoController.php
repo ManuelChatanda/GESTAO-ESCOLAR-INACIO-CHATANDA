@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Configuracao;
+use App\Services\Modelos\ImagemDocumento;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -14,7 +15,7 @@ class ConfiguracaoController extends Controller
         return view('configuracoes.edit', compact('config'));
     }
 
-    public function update(Request $request)
+    public function update(Request $request, ImagemDocumento $imagens)
     {
         $config = Configuracao::first() ?? new Configuracao();
 
@@ -28,7 +29,7 @@ class ConfiguracaoController extends Controller
             'regra_recurso'   => 'nullable|boolean',
             'regra_transicao_condicional' => 'nullable|boolean',
             'regra_faltas'    => 'nullable|boolean',
-            'logo'            => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
+            'logo'            => 'nullable|image|mimes:jpeg,png,jpg|max:'.ImagemDocumento::limiteKb(),
             'data_expiracao'  => 'nullable|date',   // ✅ NOVO: aceita qualquer data
         ]);
 
@@ -47,8 +48,10 @@ class ConfiguracaoController extends Controller
         }
 
         if ($request->hasFile('logo')) {
+            // 2400 px chegam para imprimir a 20 cm de largura; mais do que isso só tornava os PDFs lentos.
+            $novo = 'logos/'.$imagens->guardar($request->file('logo')->getRealPath(), Storage::disk('public')->path('logos'), 2400);
             if ($config->logo) Storage::disk('public')->delete($config->logo);
-            $config->logo = $request->file('logo')->store('logos', 'public');
+            $config->logo = $novo;
         }
 
         $config->save();

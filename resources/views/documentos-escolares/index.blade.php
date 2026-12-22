@@ -222,6 +222,14 @@
                                                 </a>
                                             @endif
 
+                                            {{-- 📎 Outros documentos criados pela escola (gratuitos) --}}
+                                            @foreach ($outrosModelos as $outro)
+                                                <a href="{{ route('documentos-escolares.outro', [$matricula, $outro]) }}"
+                                                   class="btn btn-sm btn-outline-secondary w-100" target="_blank">
+                                                    📎 {{ $outro->nome }}
+                                                </a>
+                                            @endforeach
+
                                         </div>
                                     </td>
                                 </tr>

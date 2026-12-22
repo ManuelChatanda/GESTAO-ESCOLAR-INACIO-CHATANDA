@@ -331,6 +331,14 @@
                                     <p>Dados da escola</p>
                                 </a>
                             </li>
+                            <li class="nav-item">
+                                <a href="{{ route('modelos-documentos.index') }}"
+                                   class="nav-link sidebar-link {{ request()->routeIs('modelos-documentos.*') ? 'active' : '' }}"
+                                   style="--cor:#38bdf8">
+                                    <i class="nav-icon bi bi-palette"></i>
+                                    <p>Modelos de documentos</p>
+                                </a>
+                            </li>
                         @endif
 
                         <li class="nav-header">Visão geral</li>
