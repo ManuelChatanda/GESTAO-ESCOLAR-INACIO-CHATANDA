@@ -21,6 +21,9 @@ class FinanceiroControlesTest extends TestCase
     public function test_payment_refund_is_a_negative_auditable_movement_and_reduces_the_balance(): void
     {
         ['user' => $user, 'mensalidade' => $mensalidade] = $this->prepararCobranca();
+        \App\Models\AberturaCaixa::create([
+            'user_id' => $user->id, 'data' => today()->toDateString(), 'dinheiro_inicial' => 0, 'aberta_em' => now(),
+        ]);
         $pagamento = $mensalidade->pagamentos()->create([
             'valor_pago' => '100.00',
             'data_pagamento' => today()->toDateString(),

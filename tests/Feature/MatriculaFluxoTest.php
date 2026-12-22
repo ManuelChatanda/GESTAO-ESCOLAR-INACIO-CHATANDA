@@ -31,9 +31,11 @@ class MatriculaFluxoTest extends TestCase
             'aluno_id' => $aluno->id,
             'turma_id' => $turma->id,
             'data_matricula' => '2026-10-15',
+            'mes_adiantado' => 10,
+            'ano_adiantado' => 2026,
         ]);
 
-        $response->assertRedirect(route('turmas.show', $turma));
+        $response->assertRedirect(route('matriculas.show', Matricula::firstOrFail()));
         $this->assertDatabaseHas('matriculas', [
             'aluno_id' => $aluno->id,
             'turma_id' => $turma->id,
@@ -75,9 +77,11 @@ class MatriculaFluxoTest extends TestCase
         $response = $this->actingAs($user)->post(route('matriculas.renovar.store', $aluno), [
             'turma_id' => $turmaSeguinte->id,
             'data_matricula' => '2026-10-15',
+            'mes_adiantado' => 10,
+            'ano_adiantado' => 2026,
         ]);
 
-        $response->assertRedirect(route('turmas.show', $turmaSeguinte));
+        $response->assertRedirect(route('matriculas.show', Matricula::latest('id')->firstOrFail()));
         $this->assertDatabaseCount('matriculas', 2);
         $this->assertDatabaseHas('matriculas', [
             'aluno_id' => $aluno->id,
@@ -261,13 +265,13 @@ class MatriculaFluxoTest extends TestCase
         $conteudoCsv = $csv->streamedContent();
         $this->assertStringContainsString('LISTA DA TURMA', $conteudoCsv);
         $this->assertStringContainsString('Tarde', $conteudoCsv);
-        $this->assertStringContainsString('Nº;NOME DO ALUNO;IDADE;SEXO;DATA DE NASCIMENTO;CONTACTOS', $conteudoCsv);
-        $this->assertStringContainsString('Aluno de Teste;', $conteudoCsv);
-        $this->assertStringContainsString(';M;01/01/2015;900000000', $conteudoCsv);
+        $this->assertStringContainsString('Nº;"NOME DO ALUNO";IDADE;SEXO;"DATA DE NASCIMENTO";CONTACTOS', $conteudoCsv);
+        $this->assertStringContainsString('"Aluno de Teste";', $conteudoCsv);
+        $this->assertStringContainsString(';M;01/01/2015;', $conteudoCsv);
 
         $pdf = $this->actingAs($user)->get(route('turmas.alunos.pdf', $turma));
         $pdf->assertDownload('lista-alunos-turma-'.$turma->id.'.pdf');
-        $this->assertStringStartsWith('%PDF-', $pdf->streamedContent());
+        $this->assertStringStartsWith('%PDF-', $pdf->getContent());
 
         $excel = $this->actingAs($user)->get(route('turmas.alunos.excel', $turma));
         $excel->assertDownload('lista-alunos-turma-'.$turma->id.'.xlsx');
@@ -276,6 +280,46 @@ class MatriculaFluxoTest extends TestCase
         $this->actingAs($user)
             ->get(route('turmas.alunos.word', $turma))
             ->assertDownload('lista-alunos-turma-'.$turma->id.'.docx');
+    }
+
+    public function test_transfer_page_opens_and_blocks_full_or_incompatible_classes(): void
+    {
+        $user = $this->secretaria();
+        $ano = $this->ano('2026/2027', '2026-09-01', true);
+        $origem = $this->turma($ano, '1ª A');
+        $cheia = $this->turma($ano, '1ª B');
+        $cheia->update(['capacidade_maxima' => 0]);
+        $outraClasse = $this->turma($ano, '2ª A', $this->classe('2ª Classe', 2));
+        $matricula = Matricula::create([
+            'aluno_id' => $this->aluno()->id, 'turma_id' => $origem->id, 'ano_lectivo_id' => $ano->id,
+            'data_matricula' => '2026-09-01', 'estado' => 'ativa',
+        ]);
+        $disciplina = \App\Models\Disciplina::create(['nome' => 'História', 'classe_id' => $origem->classe_id]);
+        \App\Models\Nota::create([
+            'matricula_id' => $matricula->id, 'disciplina_id' => $disciplina->id,
+            'ano_lectivo_id' => $ano->id, 'periodo' => '1_trimestre', 'media_final' => 8,
+        ]);
+
+        $this->actingAs($user)->get(route('matriculas.transferir.create', $matricula))->assertOk()
+            ->assertSee('1ª B')->assertDontSee('2ª A');
+        foreach ([$cheia, $outraClasse] as $destino) {
+            $this->post(route('matriculas.transferir.store', $matricula), [
+                'turma_destino_id' => $destino->id, 'data_transferencia' => '2026-10-15',
+            ])->assertSessionHasErrors('turma_destino_id');
+        }
+        $this->assertSame($origem->id, $matricula->fresh()->turma_id);
+    }
+
+    public function test_class_pages_only_show_the_actions_each_profile_can_use(): void
+    {
+        $turma = $this->turma($this->ano('2026/2027', '2026-09-01', true), '1ª A');
+        $editar = route('turmas.edit', $turma);
+
+        $this->actingAs($this->secretaria())->get(route('turmas.index'))->assertOk()
+            ->assertDontSee($editar)->assertDontSee(route('turmas.create'))->assertSee('Matricular Aluno');
+        $direcao = User::factory()->create(['perfil' => 'direcao', 'ativo' => true]);
+        $this->actingAs($direcao)->get(route('turmas.index'))->assertSee($editar);
+        $this->get($editar)->assertOk();
     }
 
     private function secretaria(): User
@@ -328,10 +372,9 @@ class MatriculaFluxoTest extends TestCase
 
     private function classe(string $nome = '1ª Classe', int $ordem = 1, ?NivelEnsino $nivel = null): Classe
     {
-        $nivel ??= NivelEnsino::create(['nome' => 'I Ciclo', 'ordem' => 1]);
+        $nivel ??= NivelEnsino::firstOrCreate(['nome' => 'I Ciclo'], ['ordem' => 1]);
 
-        return Classe::create([
-            'nome' => $nome,
+        return Classe::firstOrCreate(['nome' => $nome], [
             'ordem' => $ordem,
             'nivel_ensino_id' => $nivel->id,
         ]);

@@ -116,21 +116,21 @@ class DocumentoEscolarController extends Controller
     // ============================================================
     public function certificado(Matricula $matricula)
     {
-        $mensalidade = $this->validarPagamentoDocumento($matricula, 'certificado');
-
         $resultado = ResultadoAnual::where('matricula_id', $matricula->id)
             ->where('confirmado', true)
             ->where('resultado', 'conclui')
             ->first();
 
         if (! $resultado) {
-            // ⚠️ NÃO marca como emitido — o pagamento fica disponível até a conclusão ser confirmada
+            // Verificado antes do pagamento: não se cobra um certificado que ainda não pode ser emitido.
             return redirect()
                 ->route('documentos-escolares.index', [
                     'pesquisa' => $matricula->aluno?->numero_matricula,
                 ])
-                ->with('erro', 'Não é possível emitir o certificado: a conclusão do curso ainda não foi confirmada pela Direcção. O pagamento (se já efectuado) fica registado e será utilizado assim que a conclusão for confirmada.');
+                ->with('erro', 'Não é possível emitir o certificado: a conclusão do curso ainda não foi confirmada pela Direcção.');
         }
+
+        $mensalidade = $this->validarPagamentoDocumento($matricula, 'certificado');
 
         return $this->pdf(
             'documentos-escolares.certificado',
@@ -246,22 +246,14 @@ class DocumentoEscolarController extends Controller
         }
 
         // 1) Existe pagamento PAGO mas ainda NÃO USADO?
-        //    🛡️ CORRECÇÃO 2 — Só reutiliza se o pagamento foi feito dentro do ano lectivo da matrícula
-        $queryPago = Mensalidade::where('matricula_id', $matricula->id)
+        //    A cobrança pertence à matrícula, logo já está ligada ao ano lectivo certo. Não se filtra pela data
+        //    porque certificados e declarações pedem-se muitas vezes depois de o ano acabar.
+        $pagoNaoUsado = Mensalidade::where('matricula_id', $matricula->id)
             ->where('tipo', $tipoTaxa)
             ->where('estado', 'pago')
             ->whereNull('documento_emitido_em')
-            ->latest('id');
-
-        // Filtro por ano lectivo — pagamentos órfãos de anos anteriores não valem
-        if ($matricula->anoLectivo?->data_inicio && $matricula->anoLectivo?->data_fim) {
-            $queryPago->whereBetween('created_at', [
-                $matricula->anoLectivo->data_inicio,
-                $matricula->anoLectivo->data_fim,
-            ]);
-        }
-
-        $pagoNaoUsado = $queryPago->first();
+            ->latest('id')
+            ->first();
 
         if ($pagoNaoUsado) {
             return $pagoNaoUsado;

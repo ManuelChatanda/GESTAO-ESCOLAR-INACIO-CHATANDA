@@ -1,4 +1,5 @@
 <x-app-layout>
+    @php($podeMatricular = in_array(Auth::user()->perfil, ['admin', 'direcao', 'secretaria'], true))
     <div class="mb-3">
         <div class="mb-3">
             <h2 class="fs-4 mb-0">Turma: {{ $turma->nome }}</h2>
@@ -107,7 +108,7 @@
                                 <th>Nome</th>
                                 <th>Sexo</th>
                                 <th>Data</th>
-                                <th>Ações</th>
+                                @if ($podeMatricular)<th>Ações</th>@endif
                             </tr>
                         </thead>
                         <tbody>
@@ -115,12 +116,15 @@
                                 <tr>
                                     <td>{{ $matricula->aluno->numero_matricula ?? '—' }}</td>
                                     <td>
-                                        <a href="{{ route('alunos.show', $matricula->aluno) }}">
+                                        @if ($podeMatricular)
+                                            <a href="{{ route('alunos.show', $matricula->aluno) }}">{{ $matricula->aluno->nome_completo ?? '—' }}</a>
+                                        @else
                                             {{ $matricula->aluno->nome_completo ?? '—' }}
-                                        </a>
+                                        @endif
                                     </td>
                                     <td>{{ $matricula->aluno->sexo ?? '—' }}</td>
                                     <td>{{ $matricula->data_matricula?->format('d/m/Y') }}</td>
+                                    @if ($podeMatricular)
                                     <td>
                                         <form method="POST"
                                               action="{{ route('matriculas.destroy', $matricula) }}"
@@ -133,6 +137,7 @@
                                             </button>
                                         </form>
                                     </td>
+                                    @endif
                                 </tr>
                             @endforeach
                         </tbody>

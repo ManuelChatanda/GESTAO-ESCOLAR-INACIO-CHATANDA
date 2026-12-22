@@ -1,6 +1,6 @@
 # Melhorias de Dezembro de 2026
 
-Branch `melhoria/pautas-classes-exame`, commits `4f02fe8` e `f4b42f3`.
+Branch `melhoria/pautas-classes-exame`, pull request n.º 1.
 
 ## 1. Pautas e classes de exame
 
@@ -42,21 +42,22 @@ Activam-se em **Configurações → Regras de avaliação**. Vêm desligadas; se
 - Uma conta inativa não entra e perde a sessão que tiver aberta.
 - As senhas iniciais já não são fixas: vêm do `.env` ou são geradas ao criar a base de dados.
 
-## 4. Testes
+## 4. Ciclo completo verificado
 
-| Grupo | Resultado |
-|---|---|
-| Pautas, regras e segurança, com os testes unitários | 61 testes, todos passam |
-| Restantes | 43 testes, 7 falham |
+O ano lectivo foi percorrido nos ecrãs com os quatro perfis, desde a criação das contas até à renovação e ao certificado. Foram corrigidos estes problemas:
 
-As 7 falhas já existiam antes destas alterações:
+- **Transferir de turma** dava erro 500. Um aluno com notas só pode mudar para uma turma da mesma classe e curso.
+- **Editar turma** dava erro 500.
+- **Documentos pagos depois do fim do ano lectivo** não eram emitidos e o sistema criava nova cobrança.
+- **Certificado:** já não é cobrado antes de a conclusão estar confirmada.
+- **Professor e secretaria** viam botões de turmas que os levavam a "Acesso Negado".
+- **Painel financeiro:** as devoluções tinham uma ligação para um recibo inexistente.
 
-- Matrículas: 4 (transferência, nova matrícula, renovação e lista da turma).
-- Certificado de conclusão: 1.
-- Estorno de pagamento: 1.
-- Teste de exemplo da página inicial: 1.
+## 5. Testes
 
-## 5. Para actualizar uma instalação
+Os 107 testes automáticos passam. As 7 falhas que já existiam foram resolvidas: a da transferência era um erro real da aplicação; nas outras seis, os testes estavam desactualizados.
+
+## 6. Para actualizar uma instalação
 
 1. Fazer uma cópia de segurança da base de dados.
 2. Definir `LICENCA_EMAIL` e `LICENCA_CODIGO` no `.env`, com um código **novo**. Sem isso, a renovação fica desactivada.
@@ -65,10 +66,9 @@ As 7 falhas já existiam antes destas alterações:
 5. Rever o campo **Exame Nacional** em **Disciplinas**.
 6. Se a escola quiser as novas regras, activá-las em **Configurações**.
 
-## 6. Por fazer ou confirmar
+## 7. Por fazer ou confirmar
 
 - Confirmar no Anexo III do regulamento os pesos do exame (40% e 50%).
 - Decidir a regra da 13.ª Classe, que não consta do regulamento e fica pendente.
 - Registar a nota do Exame Extraordinário; por agora o sistema só indica as disciplinas.
 - Reduzir a mini pauta a uma página; com 20 alunos ocupa duas.
-- Corrigir as 7 falhas de testes antigas.

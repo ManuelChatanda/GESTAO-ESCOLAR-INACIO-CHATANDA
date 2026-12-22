@@ -126,14 +126,14 @@ Route::middleware('auth')->group(function () {
 
         Route::resource('niveis', NivelEnsinoController::class)->parameters([
             'niveis' => 'nivel',
-        ]);
+        ])->except(['show']);
 
         Route::resource('classes', ClasseController::class)->parameters([
             'classes' => 'classe',
-        ]);
+        ])->except(['show']);
         Route::resource('cursos', CursoController::class);
         Route::resource('disciplinas', DisciplinaController::class);
-        Route::resource('ano_lectivos', AnoLectivoController::class);
+        Route::resource('ano_lectivos', AnoLectivoController::class)->except(['show']);
         Route::resource('salas', SalaController::class)->except(['show']);
         Route::patch('salas/{sala}/toggle', [SalaController::class, 'toggleAtivo'])
             ->name('salas.toggle');
