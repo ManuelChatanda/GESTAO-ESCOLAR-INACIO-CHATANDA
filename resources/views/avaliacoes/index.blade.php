@@ -120,7 +120,7 @@
                                                             <span class="text-muted">· {{ $a->data_avaliacao->format('d/m') }}</span>
                                                         </span>
                                                         <span class="d-flex align-items-center gap-2">
-                                                            <strong class="{{ (float)$a->nota < 10 ? 'text-danger' : 'text-success' }}">{{ number_format((float)$a->nota, 1, ',', '.') }}</strong>
+                                                            <strong class="{{ (float)$a->nota < ($criterios['aprovacao'] ?? 10) ? 'text-danger' : 'text-success' }}">{{ number_format((float)$a->nota, 1, ',', '.') }}</strong>
                                                             @if (!$pautaBloqueada && !$a->bloqueado)
                                                                 <form method="POST" action="{{ route('avaliacoes.destroy', $a) }}" onsubmit="return confirm('Apagar esta avaliação?');">
                                                                     @csrf @method('DELETE')
@@ -204,7 +204,7 @@
                             <div class="row g-3 mt-1">
                                 <div class="col-12">
                                     <label class="form-label fw-bold">Nota (0–20)</label>
-                                    <input type="number" name="nota" class="form-control form-control-lg text-center" min="0" max="20" step="0.01" required placeholder="0.00">
+                                    <input type="number" name="nota" class="form-control form-control-lg text-center" min="{{ $criterios['minimo'] ?? 0 }}" max="{{ $criterios['maximo'] ?? 20 }}" step="0.01" required placeholder="0.00">
                                 </div>
                             </div>
 

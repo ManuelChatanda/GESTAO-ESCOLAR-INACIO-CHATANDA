@@ -24,6 +24,10 @@ class ConfiguracaoController extends Controller
             'telefone'        => 'nullable|string|max:50',
             'email'           => 'nullable|email|max:255',
             'endereco'        => 'nullable|string|max:255',
+            'governo_provincial' => 'nullable|string|max:255',
+            'regra_recurso'   => 'nullable|boolean',
+            'regra_transicao_condicional' => 'nullable|boolean',
+            'regra_faltas'    => 'nullable|boolean',
             'logo'            => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
             'data_expiracao'  => 'nullable|date',   // ✅ NOVO: aceita qualquer data
         ]);
@@ -34,6 +38,13 @@ class ConfiguracaoController extends Controller
         $config->email          = $request->email;
         $config->endereco       = $request->endereco;
         $config->data_expiracao = $request->data_expiracao;   // ✅ NOVO
+
+        if ($request->filled('governo_provincial')) {
+            $config->governo_provincial = $request->governo_provincial;
+        }
+        foreach (['regra_recurso', 'regra_transicao_condicional', 'regra_faltas'] as $regra) {
+            $config->$regra = $request->boolean($regra);
+        }
 
         if ($request->hasFile('logo')) {
             if ($config->logo) Storage::disk('public')->delete($config->logo);

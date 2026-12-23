@@ -334,7 +334,7 @@ class TurmaController extends Controller
         $cursos = Curso::where('ativo', true)->orderBy('nome')->get();
         $anosLectivos = AnoLectivo::orderByDesc('designacao')->get();
         $salas = Sala::where('ativo', true)
-            ->orWhereKey($turma->sala_id)
+            ->orWhere('id', $turma->sala_id)
             ->orderBy('codigo')
             ->get();
 

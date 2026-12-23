@@ -375,6 +375,72 @@ class MatriculaController extends Controller
     }
 
     // ============================================================
+    // TRANSFERÊNCIA DE TURMA NO MESMO ANO LECTIVO
+    // ============================================================
+
+    public function createTransferencia(Matricula $matricula)
+    {
+        abort_unless($matricula->estado === 'ativa', 422, 'Só é possível transferir uma matrícula activa.');
+        $matricula->load(['aluno', 'turma.classe', 'anoLectivo']);
+
+        $turmas = Turma::with('classe')
+            ->withCount(['matriculas as matriculas_ativas_count' => fn ($query) => $query->where('estado', 'ativa')])
+            ->where('ano_lectivo_id', $matricula->ano_lectivo_id)
+            ->whereKeyNot($matricula->turma_id)
+            // As notas pertencem às disciplinas da classe e do curso: com notas, só muda para uma turma igual.
+            ->when($matricula->notas()->exists(), fn ($query) => $query
+                ->where('classe_id', $matricula->turma->classe_id)
+                ->where('curso_id', $matricula->turma->curso_id))
+            ->orderBy('nome')
+            ->get();
+
+        return view('matriculas.transferir', compact('matricula', 'turmas'));
+    }
+
+    public function transferir(Request $request, Matricula $matricula)
+    {
+        $dados = $request->validate([
+            'turma_destino_id' => ['required', 'integer', 'exists:turmas,id'],
+            'data_transferencia' => ['required', 'date'],
+            'motivo' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        DB::transaction(function () use ($dados, $matricula, $request) {
+            $matricula = Matricula::with('turma')->whereKey($matricula->id)->lockForUpdate()->firstOrFail();
+            $destino = Turma::whereKey($dados['turma_destino_id'])->lockForUpdate()->firstOrFail();
+
+            $erro = match (true) {
+                $matricula->estado !== 'ativa' => 'Só é possível transferir uma matrícula activa.',
+                $destino->id === $matricula->turma_id => 'O aluno já está nesta turma.',
+                $destino->ano_lectivo_id !== $matricula->ano_lectivo_id => 'A turma de destino tem de ser do mesmo ano lectivo.',
+                ($destino->classe_id !== $matricula->turma->classe_id || $destino->curso_id !== $matricula->turma->curso_id)
+                    && $matricula->notas()->exists() => 'O aluno já tem notas: só pode mudar para uma turma da mesma classe e curso.',
+                $destino->matriculas()->where('estado', 'ativa')->count() >= $destino->capacidade_maxima
+                    => 'Esta turma atingiu a capacidade máxima. Selecione outra turma.',
+                default => null,
+            };
+
+            if ($erro !== null) {
+                throw ValidationException::withMessages(['turma_destino_id' => $erro]);
+            }
+
+            TransferenciaMatricula::create([
+                'matricula_id' => $matricula->id,
+                'turma_origem_id' => $matricula->turma_id,
+                'turma_destino_id' => $destino->id,
+                'data_transferencia' => $dados['data_transferencia'],
+                'motivo' => $dados['motivo'] ?? null,
+                'registado_por' => $request->user()->id,
+            ]);
+            $matricula->update(['turma_id' => $destino->id]);
+        });
+
+        return redirect()
+            ->route('alunos.show', $matricula->aluno_id)
+            ->with('sucesso', 'Aluno transferido de turma com sucesso.');
+    }
+
+    // ============================================================
     // MÉTODO PRIVADO — CRIAR MATRÍCULA
     // ============================================================
 

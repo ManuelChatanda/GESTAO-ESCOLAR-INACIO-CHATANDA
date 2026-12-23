@@ -69,6 +69,11 @@
                             @error('email')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-12">
+                            <label for="governo_provincial" class="form-label">Governo Provincial (cabeçalho das pautas)</label>
+                            <input id="governo_provincial" type="text" name="governo_provincial" maxlength="255" class="form-control"
+                                   value="{{ old('governo_provincial', $config->governo_provincial ?? 'Governo Provincial de Luanda') }}">
+                        </div>
+                        <div class="col-12">
                             <label for="endereco" class="form-label">Endereço</label>
                             <input id="endereco" type="text" name="endereco" value="{{ old('endereco', $config->endereco) }}"
                                    class="form-control @error('endereco') is-invalid @enderror" maxlength="255"
@@ -111,6 +116,33 @@
                                 <p class="small text-muted text-center mt-2 mb-0">Logótipo actualmente guardado</p>
                             @endif
                         </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="card school-settings-card mb-4" aria-labelledby="rules-heading">
+                <div class="card-header">
+                    <span class="school-settings-section-icon"><i class="bi bi-list-check"></i></span>
+                    <div>
+                        <h2 id="rules-heading">Regras de avaliação</h2>
+                        <p>Decreto Executivo n.º 106/26. Sem estas regras, uma negativa final reprova o aluno.</p>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="form-check mb-3">
+                        <input type="checkbox" class="form-check-input" id="regra_recurso" name="regra_recurso" value="1" @checked(old('regra_recurso', $config->regra_recurso))>
+                        <label class="form-check-label" for="regra_recurso"><strong>Exame de Recurso (6.ª, 9.ª e 12.ª)</strong></label>
+                        <div class="form-text">Até 2 negativas de 3 a 4 na 6.ª; até 3 negativas de 6 a 9 na 9.ª e 12.ª. A nota de recurso substitui a anterior.</div>
+                    </div>
+                    <div class="form-check mb-3">
+                        <input type="checkbox" class="form-check-input" id="regra_transicao_condicional" name="regra_transicao_condicional" value="1" @checked(old('regra_transicao_condicional', $config->regra_transicao_condicional))>
+                        <label class="form-check-label" for="regra_transicao_condicional"><strong>Transição com negativas de 7 a 9 (7.ª, 8.ª, 10.ª e 11.ª)</strong></label>
+                        <div class="form-text">Até 2 disciplinas na 7.ª e 8.ª, até 3 na 10.ª e 11.ª, com Exame Extraordinário até ao I Trimestre.</div>
+                    </div>
+                    <div class="form-check mb-3">
+                        <input type="checkbox" class="form-check-input" id="regra_faltas" name="regra_faltas" value="1" @checked(old('regra_faltas', $config->regra_faltas))>
+                        <label class="form-check-label" for="regra_faltas"><strong>Reprovação por faltas não justificadas</strong></label>
+                        <div class="form-text">Da 7.ª à 12.ª precisa do horário da turma e das datas dos trimestres no ano lectivo. No Primário exige 2/3 de presenças.</div>
                     </div>
                 </div>
             </section>

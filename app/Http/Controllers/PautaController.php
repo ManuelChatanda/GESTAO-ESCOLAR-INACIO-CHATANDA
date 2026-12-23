@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Classe;
 use App\Models\Configuracao;
 use App\Models\Disciplina;
 use App\Models\Matricula;
@@ -15,6 +14,7 @@ use App\Services\CalculadoraResultadoAnual;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class PautaController extends Controller
 {
@@ -51,7 +51,7 @@ class PautaController extends Controller
         $matriculas = Matricula::with('aluno')
             ->where('turma_id', $turma->id)
             ->where('ano_lectivo_id', $turma->ano_lectivo_id)
-            ->where('estado', 'ativa')->orderBy('id')->get();
+            ->where('estado', 'ativa')->porNomeDoAluno()->get();
         $disciplinas = $this->disciplinasDaTurma($turma)->get();
         $notas = Nota::whereIn('matricula_id', $matriculas->pluck('id'))
             ->whereIn('disciplina_id', $disciplinas->pluck('id'))
@@ -62,21 +62,16 @@ class PautaController extends Controller
             $turma->classe?->ordem === null ? null : (int) $turma->classe->ordem
         );
         $ordemClasse = (int) ($turma->classe?->ordem ?? 0);
-        $classeSeguinte = Classe::where('ordem', $ordemClasse + 1)->first(['id', 'nome']);
         $decisoesConfirmadas = ResultadoAnual::whereIn('matricula_id', $matriculas->pluck('id'))
             ->where('confirmado', true)->get()->keyBy('matricula_id');
         $calculadora = app(CalculadoraNotas::class);
-
-        $isExame   = in_array($ordemClasse, CalculadoraResultadoAnual::CLASSES_EXAME, true);
-        $pesoExame = $isExame ? ($ordemClasse === 12 ? 0.5 : 0.4) : 0.0;
-        $pesoMT3   = 1 - $pesoExame;
+        $calculados = $calculadoraResultado->paraMatriculas($matriculas, $calculadora);
 
         $registos = $matriculas->map(function (Matricula $matricula) use (
-            $disciplinas, $notas, $criterios, $calculadora, $calculadoraResultado,
-            $ordemClasse, $classeSeguinte, $turma, $decisoesConfirmadas, $isExame, $pesoExame, $pesoMT3
+            $disciplinas, $notas, $criterios, $calculadora, $calculados, $decisoesConfirmadas
         ) {
             $resultados = [];
-            $disciplinasParaResultado = [];
+            $resultadoAnual = $calculados->get($matricula->id);
 
             foreach ($disciplinas as $disciplina) {
                 $trimestres = [];
@@ -91,55 +86,27 @@ class PautaController extends Controller
                     ];
                 }
 
-                // MFD / MFED — usa media_final normal de cada trimestre
-                $mt1 = $trimestres['1_trimestre']['media'] ?? null;
-                $mt2 = $trimestres['2_trimestre']['media'] ?? null;
-                $mt3 = $trimestres['3_trimestre']['media'] ?? null;
-                $exame = $trimestres['3_trimestre']['exame'] ?? null;
+                $exame = $trimestres['3_trimestre']['exame'];
+                $final = $resultadoAnual['finais'][$disciplina->id] ?? null;
+                $mfd = $final['media'] ?? null;
 
-                if ($isExame) {
-                    $mfd = ($mt3 !== null && $exame !== null)
-                        ? round($pesoMT3 * (float) $mt3 + $pesoExame * (float) $exame)
-                        : null;
-                } else {
-                    $medias = collect([$mt1, $mt2, $mt3])->filter(fn ($v) => $v !== null && $v !== '');
-                    $mfd = $medias->count() === 3 ? round($medias->avg()) : null;
-                }
+                // Classes qualitativas: tal como na mini-pauta, vale a classificação do 3.º trimestre,
+                // depois de os três trimestres estarem classificados.
+                $classificacaoFinal = collect($trimestres)->every(fn ($t) => filled($t['classificacao']))
+                    ? $trimestres['3_trimestre']['classificacao']
+                    : null;
 
                 $resultados[$disciplina->id] = [
                     'trimestres'          => $trimestres,
+                    'exame'               => $exame,
                     'media_anual'         => $mfd,
-                    'mfd'                 => $mfd,
-                    'classificacao_anual' => $mfd !== null
-                        ? $calculadora->classificacao((float) $mfd, $criterios['primario'])
-                        : null,
-                ];
-                $disciplinasParaResultado[] = [
-                    'nome' => $disciplina->nome,
-                    'trimestres' => array_values(array_map(
-                        fn ($t) => [
-                            'media'         => $t['media'],
-                            'classificacao' => $t['classificacao'],
-                            'exame'         => $t['exame'],
-                        ],
-                        $trimestres
-                    )),
+                    'recurso'             => $final['recurso'] ?? false,
+                    'classificacao_anual' => $criterios['qualitativo']
+                        ? $classificacaoFinal
+                        : $calculadora->classificacao($mfd, $criterios['primario']),
                 ];
             }
 
-            $resultadoAnual = $calculadoraResultado->calcular(
-                $disciplinasParaResultado,
-                $criterios['qualitativo'],
-                $ordemClasse,
-                $criterios['aprovacao']
-            );
-            $resultadoAnual = $calculadoraResultado->completarResultado(
-                $resultadoAnual,
-                $ordemClasse,
-                $turma->classe_id,
-                $turma->classe?->nome,
-                $classeSeguinte
-            );
             $decisaoConfirmada = $decisoesConfirmadas->get($matricula->id);
             if ($decisaoConfirmada) {
                 $resultadoAnual = [
@@ -171,7 +138,7 @@ class PautaController extends Controller
             'registos' => $registos,
             'periodos' => self::PERIODOS,
             'criterios' => $criterios,
-            'isExame' => $isExame,
+            'ordemClasse' => $ordemClasse,
             'escola' => Configuracao::first(),
             'brasaoBase64' => $brasaoBase64,
             'emitidoEm' => now(),
@@ -213,13 +180,13 @@ class PautaController extends Controller
             $matriculas = Matricula::with('aluno')
                 ->where('turma_id', $turmaSelecionada->id)
                 ->where('ano_lectivo_id', $turmaSelecionada->ano_lectivo_id)
-                ->where('estado', 'ativa')->orderBy('id')->get();
+                ->where('estado', 'ativa')->porNomeDoAluno()->get();
             $notas = Nota::whereIn('matricula_id', $matriculas->pluck('id'))
                 ->whereIn('disciplina_id', $disciplinas->pluck('id'))
                 ->whereIn('periodo', array_keys(self::PERIODOS))
                 ->get()->keyBy(fn (Nota $n) => "{$n->matricula_id}:{$n->disciplina_id}:{$n->periodo}");
 
-            $classeSeguinte = Classe::where('ordem', $ordemClasse + 1)->first(['id', 'nome']);
+            $calculados = $calculadoraResultado->paraMatriculas($matriculas, $calculadora);
             $decisoesConfirmadas = ResultadoAnual::whereIn('matricula_id', $matriculas->pluck('id'))
                 ->where('confirmado', true)->get()->keyBy('matricula_id');
             $fechamentos = PautaFechamento::where('turma_id', $turmaSelecionada->id)
@@ -228,20 +195,12 @@ class PautaController extends Controller
                 ->whereIn('periodo', array_keys(self::PERIODOS))->count();
             $pautasFechadas = $disciplinas->isNotEmpty()
                 && $fechamentos === $disciplinas->count() * count(self::PERIODOS);
-            $classeAtualId = $turmaSelecionada->classe_id;
-            $classeAtualNome = $turmaSelecionada->classe?->nome;
-
-            $isExame   = in_array($ordemClasse, CalculadoraResultadoAnual::CLASSES_EXAME, true);
-            $pesoExame = $isExame ? ($ordemClasse === 12 ? 0.5 : 0.4) : 0.0;
-            $pesoMT3   = 1 - $pesoExame;
 
             $resultadosAlunos = $matriculas->map(function (Matricula $matricula) use (
-                $disciplinas, $notas, $criterios, $calculadora, $calculadoraResultado,
-                $ordemClasse, $classeSeguinte, $classeAtualId, $classeAtualNome,
-                $decisoesConfirmadas, $isExame, $pesoExame, $pesoMT3
+                $disciplinas, $notas, $criterios, $calculados, $ordemClasse, $decisoesConfirmadas
             ) {
                 $detalhes = [];
-                $disciplinasParaResultado = [];
+                $resultadoAnual = $calculados->get($matricula->id);
                 $aprovadas = 0;
                 $abaixoDoCriterio = 0;
                 $pendentes = 0;
@@ -257,21 +216,11 @@ class PautaController extends Controller
                         : $nota?->media_final
                     )->all();
 
-                    $mt1   = $notasTrimestrais->get(0)?->media_final;
-                    $mt2   = $notasTrimestrais->get(1)?->media_final;
                     $mt3   = $notasTrimestrais->get(2)?->media_final;
                     $exame = $notasTrimestrais->get(2)?->exame;
 
                     // ---- MFD / MFED ----
-                    $mfd = null;
-                    if ($isExame) {
-                        if ($mt3 !== null && $exame !== null) {
-                            $mfd = round($pesoMT3 * (float) $mt3 + $pesoExame * (float) $exame);
-                        }
-                    } else {
-                        $comp = collect([$mt1, $mt2, $mt3])->filter(fn ($v) => $v !== null && $v !== '');
-                        $mfd = $comp->count() === 3 ? round($comp->avg()) : null;
-                    }
+                    $mfd = $resultadoAnual['finais'][$disciplina->id]['media'] ?? null;
 
                     if ($criterios['qualitativo']) {
                         $completo = $notasTrimestrais->every(fn ($n) => filled($n?->classificacao_qualitativa));
@@ -314,33 +263,13 @@ class PautaController extends Controller
                         'classificacoes'      => $classificacoes,
                         'situacao'            => $situacao,
                         'mt3'                 => $mt3,
+                        'tem_exame'           => CalculadoraResultadoAnual::temExame($ordemClasse, $disciplina->tem_exame),
                         'exame'               => $exame,
                         'mfd'                 => $mfd,
                     ];
-
-                    $disciplinasParaResultado[] = [
-                        'nome' => $disciplina->nome,
-                        'trimestres' => $notasTrimestrais->map(fn ($n) => [
-                            'media'         => $n?->media_final,
-                            'classificacao' => $n?->classificacao_qualitativa,
-                            'exame'         => $n?->exame,
-                        ])->all(),
-                    ];
                 }
 
-                $resultadoAnual = $calculadoraResultado->calcular(
-                    $disciplinasParaResultado,
-                    $criterios['qualitativo'],
-                    $ordemClasse,
-                    $criterios['aprovacao']
-                );
-                $resultadoAnual = $calculadoraResultado->completarResultado(
-                    $resultadoAnual,
-                    $ordemClasse,
-                    $classeAtualId,
-                    $classeAtualNome,
-                    $classeSeguinte
-                );
+                $emRecurso = $resultadoAnual['recurso'] ?? [];
                 $decisaoConfirmada = $decisoesConfirmadas->get($matricula->id);
                 if ($decisaoConfirmada) {
                     $resultadoAnual = [
@@ -362,6 +291,11 @@ class PautaController extends Controller
                     'pendentes'          => $pendentes,
                     'completas'          => $completas,
                     'resultado'          => $resultadoAnual,
+                    'recursos'           => $disciplinas->whereIn('id', $emRecurso)->map(fn ($d) => [
+                        'id' => $d->id,
+                        'nome' => $d->nome,
+                        'nota' => $notas->get("{$matricula->id}:{$d->id}:3_trimestre")?->recurso,
+                    ])->values(),
                 ];
             });
             $precisaConfirmarResultados = $resultadosAlunos->contains(
@@ -376,7 +310,6 @@ class PautaController extends Controller
             'resultadosAlunos',
             'criterios',
             'pautasFechadas',
-            'classeTransicao',
             'precisaConfirmarResultados'
         ));
     }
@@ -408,7 +341,7 @@ class PautaController extends Controller
 
         $matriculas = Matricula::where('turma_id', $turma->id)
             ->where('ano_lectivo_id', $turma->ano_lectivo_id)
-            ->where('estado', 'ativa')->orderBy('id')->get();
+            ->where('estado', 'ativa')->porNomeDoAluno()->get();
         $resultados = $calculadoraResultado->paraMatriculas($matriculas, $calculadoraNotas);
         $confirmados = 0;
         $pendentes = 0;
@@ -426,7 +359,7 @@ class PautaController extends Controller
                     [
                         'resultado'          => $r['resultado'],
                         'classe_seguinte_id' => $r['classe_destino_id'],
-                        'observacao'         => $r['motivo'],
+                        'observacao'         => Str::limit($r['motivo'], 490),
                         'confirmado'         => true,
                         'decidido_por'       => $request->user()->id,
                         'decidido_em'        => now(),
@@ -439,6 +372,58 @@ class PautaController extends Controller
         return redirect()
             ->route('pautas.resultado-anual', ['turma_id' => $turma->id])
             ->with('sucesso', "{$confirmados} resultado(s) confirmado(s) em lote. {$pendentes} caso(s) continuam pendentes de revisão.");
+    }
+
+    /**
+     * Regista as notas do Exame de Recurso. É feito depois de as pautas estarem fechadas,
+     * por isso só a Direcção o pode fazer e só nas disciplinas em que o aluno foi admitido.
+     */
+    public function guardarRecurso(
+        Request $request,
+        CalculadoraNotas $calculadoraNotas,
+        CalculadoraResultadoAnual $calculadoraResultado
+    ) {
+        $dados = $request->validate([
+            'matricula_id' => ['required', 'integer', 'exists:matriculas,id'],
+            'recurso' => ['required', 'array', 'min:1'],
+        ]);
+        $matricula = Matricula::with('turma.classe.nivelEnsino')
+            ->where('estado', 'ativa')->findOrFail($dados['matricula_id']);
+        $criterios = $calculadoraNotas->criterios(
+            $matricula->turma->classe?->nivelEnsino?->nome,
+            (int) $matricula->turma->classe?->ordem
+        );
+        $request->validate(
+            ['recurso.*' => ['nullable', 'numeric', "between:{$criterios['minimo']},{$criterios['maximo']}"]],
+            [],
+            ['recurso.*' => 'nota de recurso']
+        );
+
+        $admitidas = $calculadoraResultado->paraMatricula($matricula, $calculadoraNotas)['recurso'] ?? [];
+        abort_if(
+            array_diff(array_keys($dados['recurso']), $admitidas) !== [],
+            422,
+            'O aluno não está admitido a Exame de Recurso numa das disciplinas indicadas.'
+        );
+
+        DB::transaction(function () use ($dados, $matricula, $request) {
+            foreach ($dados['recurso'] as $disciplinaId => $valor) {
+                $nota = Nota::where('matricula_id', $matricula->id)
+                    ->where('disciplina_id', $disciplinaId)
+                    ->where('periodo', '3_trimestre')
+                    ->firstOrFail();
+                $nota->recurso = $valor;
+                if ($nota->isDirty('recurso')) {
+                    $nota->alterado_por = $request->user()->id;
+                    $nota->save();
+                    ResultadoAnual::anularConfirmacao($matricula->id);
+                }
+            }
+        });
+
+        return redirect()
+            ->route('pautas.resultado-anual', ['turma_id' => $matricula->turma_id])
+            ->with('sucesso', 'Notas de recurso guardadas.');
     }
 
     private function disciplinasDaTurma(Turma $turma)

@@ -91,11 +91,33 @@ class DocumentoEscolarTest extends TestCase
             ->assertHeader('content-type', 'application/pdf');
     }
 
+    public function test_paid_document_is_issued_after_the_school_year_and_not_charged_twice(): void
+    {
+        $this->matricula->anoLectivo->update(['data_inicio' => '2024-09-01', 'data_fim' => '2025-07-31']);
+        \App\Models\ValorTaxaPorClasse::create([
+            'tipo' => 'certificado', 'classe_id' => $this->matricula->turma->classe_id,
+            'ano_lectivo_id' => $this->matricula->ano_lectivo_id, 'valor' => 2000,
+        ]);
+        $url = route('documentos-escolares.certificado', $this->matricula);
+
+        // Sem conclusão confirmada não há certificado nem cobrança.
+        $this->actingAs($this->secretaria)->get($url)->assertSessionHas('erro');
+        $this->assertDatabaseCount('mensalidades', 0);
+
+        ResultadoAnual::create(['matricula_id' => $this->matricula->id, 'resultado' => 'conclui', 'confirmado' => true]);
+        $this->get($url)->assertSessionHasErrors('documento');
+        $this->matricula->mensalidades()->update(['estado' => 'pago']);
+
+        $this->get($url)->assertOk()->assertHeader('content-type', 'application/pdf');
+        $this->assertDatabaseCount('mensalidades', 1);
+    }
+
     public function test_certificate_requires_confirmed_course_completion(): void
     {
         $this->actingAs($this->secretaria)
             ->get(route('documentos-escolares.certificado', $this->matricula))
-            ->assertStatus(422);
+            ->assertRedirect()
+            ->assertSessionHas('erro');
 
         ResultadoAnual::create([
             'matricula_id' => $this->matricula->id,

@@ -68,6 +68,15 @@
                         </select>
                     </div>
 
+                    <div class="col-md-6">
+                        <label for="tem_exame" class="form-label">Exame Nacional</label>
+                        <select id="tem_exame" name="tem_exame" class="form-select">
+                            <option value="1" @selected((string) old('tem_exame', (int) $disciplina->tem_exame) === '1')>Sim — MFED com nota de exame</option>
+                            <option value="0" @selected((string) old('tem_exame', (int) $disciplina->tem_exame) === '0')>Não — média dos três trimestres</option>
+                        </select>
+                        <small class="text-muted">Só conta na 6.ª, 9.ª e 12.ª Classes.</small>
+                    </div>
+
                 </div>
 
                 <div class="mt-4 d-flex gap-2">

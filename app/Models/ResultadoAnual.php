@@ -23,6 +23,21 @@ class ResultadoAnual extends Model
         'decidido_em' => 'datetime',
     ];
 
+    /**
+     * Uma nota alterada depois da confirmação obriga a Direcção a confirmar de novo.
+     */
+    public static function anularConfirmacao(int $matriculaId): void
+    {
+        static::where('matricula_id', $matriculaId)
+            ->where('confirmado', true)
+            ->update([
+                'confirmado' => false,
+                'decidido_por' => null,
+                'decidido_em' => null,
+                'updated_at' => now(),
+            ]);
+    }
+
     public function matricula()
     {
         return $this->belongsTo(Matricula::class);

@@ -53,7 +53,7 @@ As opções disponíveis variam conforme o perfil. As contas devem ser individua
 4. Atualize os dados do perfil e troque a senha inicial, quando aplicável.
 5. Escolha **Sair** ao terminar, especialmente em computadores partilhados.
 
-As credenciais iniciais devem ser entregues por um canal seguro. Não inclua senhas em apresentações, documentos públicos ou grupos de mensagens.
+Só o admin cria contas; não há registo público, e uma conta inativa não consegue entrar. As credenciais iniciais devem ser entregues por um canal seguro. Não inclua senhas em apresentações, documentos públicos ou grupos de mensagens.
 
 ### 3.2 Criar o ano letivo
 
@@ -191,7 +191,24 @@ A configuração inicial segue como referência o Regulamento da Avaliação das
 - Ensino Secundário: registo combinado, com escala quantitativa de 0 a 20 e os níveis Excelente, Bom, Suficiente, Insuficiente e Mau.
 - As classificações numéricas são arredondadas à unidade. A apreciação descritiva acompanha o percurso avaliativo.
 
-O sistema calcula, nesta configuração inicial, a média trimestral a partir de MAC, prova do professor e prova trimestral. A pauta final agrupa os resultados dos três trimestres por disciplina e não calcula uma média anual oficial. Antes de emitir documentos oficiais, a Direcção Pedagógica deve confirmar a fórmula aplicável no Anexo III do regulamento e os modelos oficiais de mini-pauta e pauta. Os valores de exame registados no sistema não substituem o registo de Exame Nacional.
+O sistema calcula, nesta configuração inicial, a média trimestral a partir de MAC, prova do professor e prova trimestral. A média final de cada disciplina é calculada assim:
+
+- **MFD** = (MT1 + MT2 + MT3) / 3, nas disciplinas sem Exame Nacional.
+- **MFED** = 60% × MT3 + 40% × Exame na 6.ª e 9.ª Classes, e 50% × MT3 + 50% × Exame na 12.ª, só nas disciplinas com Exame Nacional.
+
+Em **Disciplinas**, o campo **Exame Nacional** indica se a disciplina tem exame. O valor inicial segue o Decreto Executivo n.º 81/26: Língua Portuguesa e Matemática na 6.ª e na 9.ª, e a lista de disciplinas da 12.ª. Se num ano não houver exame, escolha **Não**; note que a alteração se aplica também às pautas de anos anteriores.
+
+Em **Configurações da Escola → Regras de avaliação**, o admin pode activar três regras do Decreto Executivo n.º 106/26. Vêm todas desligadas; sem elas, uma negativa final gera “Repete”.
+
+| Regra | O que faz |
+|---|---|
+| Exame de Recurso (6.ª, 9.ª e 12.ª) | Admite até 2 negativas de 3 a 4 na 6.ª, e até 3 negativas de 6 a 9 na 9.ª e na 12.ª. Na 6.ª e na 9.ª não podem ser Língua Portuguesa e Matemática ao mesmo tempo. Na 12.ª não podem ser as duas mais uma específica, nem uma delas mais duas específicas. O aluno fica pendente até a Direcção lançar a nota de recurso na página de resultados anuais; essa nota substitui a média final. Se o aluno faltar ao recurso, lance a nota mínima da escala. |
+| Transição com negativas (7.ª, 8.ª, 10.ª e 11.ª) | Aceita negativas de 7 a 9: até 2 na 7.ª e 8.ª, excepto Língua Portuguesa com Matemática; até 3 na 10.ª e 11.ª, excepto Língua Portuguesa com duas específicas. O resultado indica as disciplinas do Exame Extraordinário, que o sistema não regista. |
+| Reprovação por faltas | Da 7.ª Classe em diante, faltas não justificadas numa disciplina e num trimestre: 3 com um tempo semanal, 4 com dois, 5 com mais de dois. Precisa do **horário** da turma e do início do 2.º e 3.º trimestre no **ano lectivo**; sem esses dados não se aplica. No Primário, exige presença em 2/3 das aulas com chamada registada. |
+
+Uma disciplina conta como **específica** quando está ligada a um curso em **Disciplinas**. A 13.ª Classe não consta do regulamento e continua pendente de revisão.
+
+Antes de emitir documentos oficiais, a Direcção Pedagógica deve confirmar a fórmula aplicável no Anexo III do regulamento e os modelos oficiais de mini-pauta e pauta.
 
 ### 6.3 Fechar e reabrir uma pauta
 
@@ -204,19 +221,19 @@ Administração ou direção pode fechar a pauta de uma turma, disciplina e trim
 3. Confira alunos e disciplinas.
 4. Descarregue o PDF para revisão. A pauta usa o brasão da República de Angola e agrupa os três trimestres por disciplina. Resultados ainda não confirmados aparecem como propostas.
 
-O PDF é emitido em A3 horizontal. As propostas usam uma média simples das três médias trimestrais nas classes numéricas; não representam uma média anual oficial e não substituem a validação de exames nacionais/extraordinários, assiduidade ou regras específicas do curso.
+O PDF é emitido em A3 horizontal, com os alunos por ordem alfabética. As propostas usam a MFD, a MFED ou a nota de recurso (assinalada com R) e as regras activas em 6.2. O nome do Governo Provincial no cabeçalho define-se em **Configurações da Escola**.
 
 ### 6.5 Consultar o resultado anual automático
 
 Administração ou direção pode consultar **Ver resultados calculados** na Pauta Final. Depois de fechar os três períodos de todas as disciplinas da turma, pode confirmar em lote os resultados calculáveis; não é necessário decidir aluno por aluno. Casos pendentes não são confirmados e não permitem renovação.
 
-O sistema calcula Transita, Repete ou Conclui para os casos cobertos pelas regras programadas e mostra a classe de destino. Quando faltam médias/classificações, a classe seguinte não está configurada, há uma condição específica do curso ou é necessário um Exame Nacional sem registo próprio, o resultado aparece automaticamente como Pendente de revisão. Corrija/cadastre os dados necessários; não escolha manualmente a situação do aluno.
+O sistema calcula Transita, Repete ou Conclui para os casos cobertos pelas regras programadas e mostra a classe de destino. Quando faltam médias/classificações, a classe seguinte não está configurada, há uma condição específica do curso ou falta a nota de um Exame Nacional, o resultado aparece automaticamente como Pendente de revisão. Corrija/cadastre os dados necessários; não escolha manualmente a situação do aluno.
 
-O cálculo atual usa uma média simples das médias trimestrais nas classes numéricas e as classificações registadas nas classes qualitativas. Nas classes numéricas sem Exame Nacional integrado, a regra operacional configurada exige que cada disciplina alcance a positiva; uma negativa gera a proposta “Repete”. Esta regra foi configurada conforme a orientação da escola e ainda deve ser confrontada com o texto integral do Anexo III antes de ser considerada critério legal certificado. A confirmação em lote não substitui essa validação. Exames nacionais/extraordinários, assiduidade e ocorrências disciplinares ainda não estão integrados no cálculo. A 9.ª e a 12.ª Classes ficam pendentes porque o Exame Nacional não tem um campo separado. Se uma nota for alterada, a confirmação anual é anulada e a turma deve ser revista e confirmada novamente.
+O cálculo atual usa a MFD ou a MFED nas classes numéricas e as classificações registadas nas classes qualitativas. Nas classes numéricas, a regra operacional configurada exige que cada disciplina alcance a positiva; uma negativa gera a proposta “Repete”, salvo se as regras de recurso ou de transição com negativas estiverem activas (ver 6.2). Esta regra foi configurada conforme a orientação da escola e ainda deve ser confrontada com o texto integral do Anexo III antes de ser considerada critério legal certificado. A confirmação em lote não substitui essa validação. Exames extraordinários e ocorrências disciplinares ainda não estão integrados no cálculo. Na 6.ª, 9.ª e 12.ª Classes o aluno fica pendente enquanto faltar a nota de exame numa disciplina com Exame Nacional. Se uma nota for alterada, a confirmação anual é anulada e a turma deve ser revista e confirmada novamente.
 
 ### 6.6 Registar e consultar assiduidade
 
-Em **Chamada / Assiduidade**, selecione turma, disciplina e data para registar presença, falta, falta justificada ou atraso. Pode acrescentar uma observação/justificação. O relatório permite filtrar por turma, disciplina, período e ocorrência, mostra totais e percentagem de assiduidade e exporta CSV. Atrasos contam como presença no cálculo. A assiduidade é acompanhada no sistema, mas não altera automaticamente a decisão anual.
+Em **Chamada / Assiduidade**, selecione turma, disciplina e data para registar presença, falta, falta justificada ou atraso. Pode acrescentar uma observação/justificação. O relatório permite filtrar por turma, disciplina, período e ocorrência, mostra totais e percentagem de assiduidade e exporta CSV. Atrasos contam como presença no cálculo. A assiduidade só altera o resultado anual se a regra de reprovação por faltas estiver activa (ver 6.2).
 
 ## 7. Financeiro
 
@@ -325,7 +342,7 @@ O backup local sozinho não protege contra perda do disco da aplicação. Restau
 
 Para evitar apresentar como disponível algo que ainda não está operacional, valide estes pontos com a escola:
 
-- **Assiduidade:** a chamada e o relatório estão disponíveis; faltas não alteram automaticamente a aprovação ou reprovação.
+- **Assiduidade:** a chamada e o relatório estão disponíveis; as faltas só reprovam se a regra estiver activa nas Configurações (ver 6.2).
 - **Horários:** é possível registar aulas semanais; o sistema impede sobreposição da turma, do professor ou da sala.
 - **Resultados anuais:** são calculados como proposta; só resultados confirmados pela Direcção permitem renovação. Casos que dependem de exame nacional ou de condições do curso sem dados integrados ficam pendentes.
 - **Critérios académicos:** confirme as fórmulas do Anexo III e os modelos de pauta dos Anexos IV a VII do Decreto Executivo n.º 106/26 com a Direcção Pedagógica.

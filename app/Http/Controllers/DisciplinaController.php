@@ -78,7 +78,11 @@ class DisciplinaController extends Controller
 
     public function update(StoreDisciplinaRequest $request, Disciplina $disciplina)
     {
-        $disciplina->update($request->validated());
+        $dados = $request->validated();
+        if (! isset($dados['tem_exame'])) {
+            unset($dados['tem_exame']);
+        }
+        $disciplina->update($dados);
 
         return redirect()
             ->route('disciplinas.index')

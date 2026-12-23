@@ -1,0 +1,14 @@
+flowchart TD
+    A["Notas dos 3 trimestres"] --> F{"Reprovado<br/>por faltas? *"}
+    F -- Sim --> R["REPETE"]
+    F -- Não --> B{"Falta alguma<br/>nota ou exame?"}
+    B -- Sim --> P["PENDENTE"]
+    B -- Não --> C{"Há negativas?"}
+    C -- Não --> T["TRANSITA<br/>ou CONCLUI"]
+    C -- Sim --> D{"Admitido<br/>a recurso? *"}
+    D -- Sim --> E["Exame de Recurso"]
+    E -- Positiva --> T
+    E -- Negativa --> R
+    D -- Não --> G{"Pode transitar<br/>com negativas? *"}
+    G -- Sim --> H["TRANSITA (C)<br/>com Exame Extraordinário"]
+    G -- Não --> R

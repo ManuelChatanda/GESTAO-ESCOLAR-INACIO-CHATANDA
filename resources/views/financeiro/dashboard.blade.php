@@ -143,12 +143,16 @@
                             <td>{{ $pagamento->data_pagamento->format('d/m/Y') }}</td>
                             <td>{{ $pagamento->mensalidade?->matricula?->aluno?->nome_completo ?? '—' }}</td>
                             <td>{{ $pagamento->mensalidade?->matricula?->turma?->nome ?? '—' }}</td>
-                            <td class="text-end text-success fw-semibold">{{ $formatarAOA($pagamento->valor_pago) }}</td>
+                            <td class="text-end {{ $pagamento->isEstorno() ? 'text-danger' : 'text-success' }} fw-semibold">{{ $formatarAOA($pagamento->valor_pago) }}</td>
                             <td class="text-end">
+                                @if ($pagamento->isEstorno())
+                                    <span class="text-muted small">Devolução</span>
+                                @else
                                 <a href="{{ route('financeiro.pagamentos.recibo', $pagamento) }}"
                                    class="btn btn-sm btn-outline-secondary">
                                     <i class="bi bi-file-pdf"></i> PDF
                                 </a>
+                                @endif
                             </td>
                         </tr>
                     @empty

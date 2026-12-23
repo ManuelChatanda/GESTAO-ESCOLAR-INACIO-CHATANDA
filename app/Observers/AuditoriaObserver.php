@@ -20,7 +20,7 @@ class AuditoriaObserver
     private const CAMPOS = [
         Nota::class => [
             'matricula_id', 'disciplina_id', 'ano_lectivo_id', 'periodo', 'mac', 'prova_professor',
-            'prova_trimestral', 'exame', 'media_final', 'situacao', 'mac_qualitativa',
+            'prova_trimestral', 'exame', 'recurso', 'media_final', 'situacao', 'mac_qualitativa',
             'prova_professor_qualitativa', 'prova_trimestral_qualitativa', 'classificacao_qualitativa',
             'apreciacao_descritiva', 'bloqueado',
         ],

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Classe;
+use App\Models\Configuracao;
 use App\Models\Disciplina;
 use App\Models\Matricula;
 use App\Models\Nota;
@@ -14,14 +15,66 @@ class CalculadoraResultadoAnual
 
     public const CLASSES_EXAME = [6, 9, 12];
 
+    public const TRANSICAO_CONDICIONAL = 'Transita condicionalmente';
+
+    public static function temExame(int $ordemClasse, bool $disciplinaComExame): bool
+    {
+        return $disciplinaComExame && in_array($ordemClasse, self::CLASSES_EXAME, true);
+    }
+
+    public static function pesoExame(int $ordemClasse): float
+    {
+        return $ordemClasse === 12 ? 0.5 : 0.4;
+    }
+
+    /**
+     * Média final da disciplina, arredondada à unidade.
+     *
+     * Com Exame Nacional: MFED = peso × MT3 + peso × Exame.
+     * Sem Exame Nacional (também nas classes de exame): MFD = (MT1 + MT2 + MT3) / 3.
+     * Devolve null enquanto faltar alguma das notas.
+     */
+    public static function mediaFinal(
+        int $ordemClasse,
+        bool $disciplinaComExame,
+        mixed $mt1,
+        mixed $mt2,
+        mixed $mt3,
+        mixed $exame = null
+    ): ?float {
+        if ($mt1 === null || $mt2 === null || $mt3 === null) {
+            return null;
+        }
+
+        if (! self::temExame($ordemClasse, $disciplinaComExame)) {
+            return round(((float) $mt1 + (float) $mt2 + (float) $mt3) / 3);
+        }
+
+        if ($exame === null) {
+            return null;
+        }
+
+        $peso = self::pesoExame($ordemClasse);
+
+        // O arredondamento intermédio elimina o erro de vírgula flutuante em valores x,5.
+        return round(round((1 - $peso) * (float) $mt3 + $peso * (float) $exame, 4));
+    }
+
     public function paraMatricula(Matricula $matricula, CalculadoraNotas $calculadora): array
     {
         return $this->paraMatriculas(collect([$matricula]), $calculadora)->get($matricula->id);
     }
 
+    /**
+     * Resultado anual de cada matrícula, com a média final de cada disciplina em 'finais'.
+     * É a única origem usada pela pauta, mini-pauta, resultados e confirmação.
+     */
     public function paraMatriculas(Collection $matriculas, CalculadoraNotas $calculadora): Collection
     {
-        $matriculas->each(fn (Matricula $m) => $m->loadMissing('turma.classe.nivelEnsino', 'turma.curso'));
+        $matriculas->each(fn (Matricula $m) => $m->loadMissing('turma.classe.nivelEnsino', 'turma.curso', 'anoLectivo'));
+
+        $regras = Configuracao::regrasDeAvaliacao();
+        $faltas = $regras['faltas'] ? app(VerificadorFaltas::class)->motivos($matriculas) : [];
 
         $turmas = $matriculas->pluck('turma')->filter()->unique('id');
         $disciplinasPorTurma = [];
@@ -49,7 +102,7 @@ class CalculadoraResultadoAnual
             ->get(['id', 'nome', 'ordem'])
             ->keyBy('ordem');
 
-        return $matriculas->mapWithKeys(function (Matricula $matricula) use ($calculadora, $disciplinasPorTurma, $notas, $classes) {
+        return $matriculas->mapWithKeys(function (Matricula $matricula) use ($calculadora, $disciplinasPorTurma, $notas, $classes, $regras, $faltas) {
             $turma = $matricula->turma;
             $ordemClasse = (int) ($turma?->classe?->ordem ?? 0);
             $criterios = $calculadora->criterios($turma?->classe?->nivelEnsino?->nome, $ordemClasse ?: null);
@@ -59,7 +112,13 @@ class CalculadoraResultadoAnual
 
             $dadosDisciplinas = ($disciplinasPorTurma[$turma?->id] ?? collect())
                 ->map(fn (Disciplina $d) => [
+                    'id' => $d->id,
                     'nome' => $d->nome,
+                    'portugues' => $d->isLinguaPortuguesa(),
+                    'matematica' => $d->isMatematica(),
+                    'especifica' => $d->isEspecifica(),
+                    'recurso' => $notasMatricula->get("{$d->id}:3_trimestre")?->recurso,
+                    'tem_exame' => $d->tem_exame,
                     'trimestres' => array_map(function (string $p) use ($d, $notasMatricula) {
                         $n = $notasMatricula->get("{$d->id}:{$p}");
                         return [
@@ -74,10 +133,12 @@ class CalculadoraResultadoAnual
                 $dadosDisciplinas,
                 $criterios['qualitativo'],
                 $ordemClasse,
-                $criterios['aprovacao']
+                $criterios['aprovacao'],
+                $regras + ['motivo_faltas' => $faltas[$matricula->id] ?? null]
             );
+            $finais = $criterios['qualitativo'] ? [] : $this->finais($dadosDisciplinas, $ordemClasse, $resultado['recurso'] ?? []);
 
-            return [$matricula->id => $this->completarResultado(
+            return [$matricula->id => ['finais' => $finais] + $this->completarResultado(
                 $resultado,
                 $ordemClasse,
                 $turma?->classe_id,
@@ -85,6 +146,32 @@ class CalculadoraResultadoAnual
                 $classes->get($ordemClasse + 1)
             )];
         });
+    }
+
+    /**
+     * @return array<int, array{media: ?float, recurso: bool}>
+     */
+    private function finais(array $disciplinas, int $ordemClasse, array $emRecurso): array
+    {
+        $finais = [];
+        foreach ($disciplinas as $d) {
+            $comRecurso = in_array($d['id'], $emRecurso, true) && $d['recurso'] !== null;
+            $finais[$d['id']] = [
+                'media' => $comRecurso
+                    ? round((float) $d['recurso'])
+                    : self::mediaFinal(
+                        $ordemClasse,
+                        $d['tem_exame'],
+                        $d['trimestres'][0]['media'],
+                        $d['trimestres'][1]['media'],
+                        $d['trimestres'][2]['media'],
+                        $d['trimestres'][2]['exame']
+                    ),
+                'recurso' => $comRecurso,
+            ];
+        }
+
+        return $finais;
     }
 
     public function completarResultado(
@@ -118,15 +205,16 @@ class CalculadoraResultadoAnual
         array $disciplinas,
         bool $qualitativo,
         int $ordemClasse,
-        ?int $limiteAprovacao = null
+        ?int $limiteAprovacao = null,
+        array $regras = []
     ): array {
         if ($disciplinas === []) {
             return $this->pendente('Não há disciplinas para avaliar.');
         }
 
-        $isExame   = in_array($ordemClasse, self::CLASSES_EXAME, true);
-        $pesoExame = $isExame ? ($ordemClasse === 12 ? 0.5 : 0.4) : 0.0;
-        $pesoMT3   = 1 - $pesoExame;
+        if (! empty($regras['motivo_faltas'])) {
+            return $this->proposta('repete', $regras['motivo_faltas']);
+        }
 
         $insuficientes = [];
 
@@ -155,36 +243,104 @@ class CalculadoraResultadoAnual
                 continue;
             }
 
-            // ---- classe de exame: MT1, MT2, MT3 são media_final; MFED = peso×MT3 + pesoExame×Exame ----
-            if ($isExame) {
-                $mt1   = $trimestres[0]['media'] ?? null;
-                $mt2   = $trimestres[1]['media'] ?? null;
-                $mt3   = $trimestres[2]['media'] ?? null;
-                $exame = $trimestres[2]['exame'] ?? null;
+            // ---- quantitativo ----
+            [$mt1, $mt2, $mt3] = array_map(fn ($t) => $t['media'] ?? null, $trimestres);
+            $exame = $trimestres[2]['exame'] ?? null;
+            $comExame = (bool) ($disciplina['tem_exame'] ?? true);
 
-                if ($mt1 === null || $mt2 === null || $mt3 === null) {
-                    return $this->pendente("Faltam as médias trimestrais de \"{$disciplina['nome']}\".");
-                }
-                if ($exame === null) {
-                    return $this->pendente("Falta a nota do Exame Nacional de \"{$disciplina['nome']}\".");
-                }
+            if ($mt1 === null || $mt2 === null || $mt3 === null) {
+                return $this->pendente("Faltam as médias trimestrais de \"{$disciplina['nome']}\".");
+            }
+            if (self::temExame($ordemClasse, $comExame) && $exame === null) {
+                return $this->pendente("Falta a nota do Exame Nacional de \"{$disciplina['nome']}\".");
+            }
 
-                $mediaAnual = round($pesoMT3 * (float) $mt3 + $pesoExame * (float) $exame);
-            }
-            // ---- transição: média simples dos 3 trimestres ----
-            else {
-                $notas = array_map(fn ($t) => $t['media'] ?? null, $trimestres);
-                if (in_array(null, $notas, true)) {
-                    return $this->pendente('Faltam médias trimestrais em uma ou mais disciplinas.');
-                }
-                $mediaAnual = round(array_sum(array_map('floatval', $notas)) / 3);
-            }
+            $mediaAnual = self::mediaFinal($ordemClasse, $comExame, $mt1, $mt2, $mt3, $exame);
 
             $limite = $limiteAprovacao ?? ($ordemClasse <= 6 ? 5 : 10);
             if ($mediaAnual < $limite) {
-                $insuficientes[] = ['nome' => $disciplina['nome'], 'media' => $mediaAnual];
+                $insuficientes[] = ['media' => $mediaAnual] + $disciplina;
             }
         }
+
+        $emRecurso = [];
+        if (! empty($regras['recurso']) && ! $qualitativo && $this->admiteRecurso($ordemClasse, $insuficientes)) {
+            $emRecurso = array_column($insuficientes, 'id');
+            $porFazer = array_filter($insuficientes, fn ($d) => ($d['recurso'] ?? null) === null);
+
+            if ($porFazer !== []) {
+                return $this->pendente('Vai a Exame de Recurso em: '.implode(', ', array_column($porFazer, 'nome')).'.')
+                    + ['recurso' => $emRecurso];
+            }
+
+            $insuficientes = array_values(array_filter(
+                $insuficientes,
+                fn ($d) => round((float) $d['recurso']) < ($limiteAprovacao ?? ($ordemClasse <= 6 ? 5 : 10))
+            ));
+        }
+
+        if (! empty($regras['condicional']) && $this->admiteTransicaoCondicional($ordemClasse, $insuficientes)) {
+            return $this->proposta('transita', self::TRANSICAO_CONDICIONAL.', com Exame Extraordinário até ao I Trimestre em: '
+                .implode(', ', array_column($insuficientes, 'nome')).'.');
+        }
+
+        return $this->decidir($ordemClasse, $insuficientes) + ['recurso' => $emRecurso];
+    }
+
+    /** Decreto Executivo n.º 106/26, artigo 33.º, n.os 5, 7 e 8. */
+    private function admiteRecurso(int $ordemClasse, array $negativas): bool
+    {
+        [$maximo, $minimo] = match ($ordemClasse) {
+            6 => [2, 3],
+            9, 12 => [3, 6],
+            default => [0, 0],
+        };
+
+        if ($negativas === [] || count($negativas) > $maximo || min(array_column($negativas, 'media')) < $minimo) {
+            return false;
+        }
+
+        [$portugues, $matematica, $especificas] = $this->perfil($negativas);
+
+        if ($ordemClasse === 12) {
+            return ! ($portugues && $matematica && $especificas >= 1)
+                && ! (($portugues || $matematica) && $especificas >= 2);
+        }
+
+        return ! ($portugues && $matematica);
+    }
+
+    /** Decreto Executivo n.º 106/26, artigo 23.º, n.os 2 e 10. */
+    private function admiteTransicaoCondicional(int $ordemClasse, array $negativas): bool
+    {
+        $maximo = match ($ordemClasse) {
+            7, 8 => 2,
+            10, 11 => 3,
+            default => 0,
+        };
+
+        if ($negativas === [] || count($negativas) > $maximo || min(array_column($negativas, 'media')) < 7) {
+            return false;
+        }
+
+        [$portugues, $matematica, $especificas] = $this->perfil($negativas);
+
+        return $ordemClasse <= 8
+            ? ! ($portugues && $matematica)
+            : ! ($portugues && $especificas >= 2);
+    }
+
+    private function perfil(array $negativas): array
+    {
+        return [
+            in_array(true, array_column($negativas, 'portugues'), true),
+            in_array(true, array_column($negativas, 'matematica'), true),
+            count(array_filter(array_column($negativas, 'especifica'))),
+        ];
+    }
+
+    private function decidir(int $ordemClasse, array $insuficientes): array
+    {
 
         if ($ordemClasse >= 1 && $ordemClasse <= 6) {
             return $insuficientes === []

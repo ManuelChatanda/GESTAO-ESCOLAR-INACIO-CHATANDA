@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Configuracao;
 use App\Models\Disciplina;
 use App\Models\Matricula;
 use App\Models\Presenca;
+use App\Models\ResultadoAnual;
 use App\Models\Turma;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -52,7 +54,7 @@ class PresencaController extends Controller
                     ->where('turma_id', $turma->id)
                     ->where('ano_lectivo_id', $turma->ano_lectivo_id)
                     ->where('estado', 'ativa')
-                    ->orderBy('id')
+                    ->porNomeDoAluno()
                     ->get();
                 $presencas = Presenca::whereIn('matricula_id', $matriculas->pluck('id'))
                     ->where('disciplina_id', $request->integer('disciplina_id'))
@@ -102,13 +104,15 @@ class PresencaController extends Controller
             'A chamada deve incluir todos os alunos ativos da turma.'
         );
 
-        DB::transaction(function () use ($dados, $matriculas, $utilizador) {
+        $faltasContam = Configuracao::regrasDeAvaliacao()['faltas'];
+
+        DB::transaction(function () use ($dados, $matriculas, $utilizador, $faltasContam) {
             foreach ($dados['presencas'] as $matriculaId => $estado) {
                 if (! $matriculas->contains((int) $matriculaId)) {
                     continue;
                 }
 
-                Presenca::updateOrCreate(
+                $presenca = Presenca::updateOrCreate(
                     [
                         'matricula_id' => $matriculaId,
                         'disciplina_id' => $dados['disciplina_id'],
@@ -120,6 +124,10 @@ class PresencaController extends Controller
                         'marcado_por' => $utilizador->id,
                     ]
                 );
+
+                if ($faltasContam && ($presenca->wasRecentlyCreated || $presenca->wasChanged('estado'))) {
+                    ResultadoAnual::anularConfirmacao((int) $matriculaId);
+                }
             }
         });
 
@@ -129,7 +137,9 @@ class PresencaController extends Controller
                 'disciplina_id' => $dados['disciplina_id'],
                 'data' => $dados['data'],
             ])
-            ->with('sucesso', 'Chamada guardada com sucesso. A assiduidade não altera automaticamente a decisão anual.');
+            ->with('sucesso', $faltasContam
+                ? 'Chamada guardada com sucesso. As faltas contam para o resultado anual.'
+                : 'Chamada guardada com sucesso. A assiduidade não altera automaticamente a decisão anual.');
     }
 
     public function relatorio(Request $request)

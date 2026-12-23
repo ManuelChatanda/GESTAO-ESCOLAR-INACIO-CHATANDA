@@ -84,6 +84,16 @@
                         </small>
                     </div>
 
+                    <div class="col-md-6">
+                        <label for="tem_exame" class="form-label">Exame Nacional</label>
+                        <select id="tem_exame" name="tem_exame" class="form-select">
+                            <option value="">Automático (conforme o regulamento)</option>
+                            <option value="1" @selected(old('tem_exame') === '1')>Sim — MFED com nota de exame</option>
+                            <option value="0" @selected(old('tem_exame') === '0')>Não — média dos três trimestres</option>
+                        </select>
+                        <small class="text-muted">Só conta na 6.ª, 9.ª e 12.ª Classes.</small>
+                    </div>
+
                 </div>
 
                 <div class="alert alert-info mt-4 mb-0">

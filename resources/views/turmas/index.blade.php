@@ -1,12 +1,18 @@
 <x-app-layout>
+    @php
+        $podeGerir = in_array(Auth::user()->perfil, ['admin', 'direcao'], true);
+        $podeMatricular = $podeGerir || Auth::user()->perfil === 'secretaria';
+    @endphp
     <div class="row mb-3">
         <div class="col-md-8">
             <h2 class="fs-4 mb-0">Lista de Turmas</h2>
         </div>
         <div class="col-md-4 text-end">
-            <a href="{{ route('turmas.create') }}" class="btn btn-primary">
-                <i class="bi bi-plus-lg"></i> Nova Turma
-            </a>
+            @if ($podeGerir)
+                <a href="{{ route('turmas.create') }}" class="btn btn-primary">
+                    <i class="bi bi-plus-lg"></i> Nova Turma
+                </a>
+            @endif
         </div>
     </div>
 
@@ -102,12 +108,16 @@
                                             <i class="bi bi-eye"></i>
                                         </a>
 
+                                        @if ($podeGerir)
                                         {{-- Editar --}}
                                         <a href="{{ route('turmas.edit', $turma) }}"
                                            class="btn btn-warning" title="Editar">
                                             <i class="bi bi-pencil"></i>
                                         </a>
 
+                                        @endif
+
+                                        @if ($podeMatricular)
                                         {{-- Configuração --}}
                                         <div class="btn-group btn-group-sm">
                                             <button class="btn btn-secondary dropdown-toggle"
@@ -126,6 +136,7 @@
                                                         Matricular Aluno
                                                     </a>
                                                 </li>
+                                                @if ($podeGerir)
                                                 <li>
                                                     <a class="dropdown-item"
                                                        href="{{ route('turmas.disciplinas', $turma) }}">
@@ -146,8 +157,10 @@
                                                         </button>
                                                     </form>
                                                 </li>
+                                                @endif
                                             </ul>
                                         </div>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>

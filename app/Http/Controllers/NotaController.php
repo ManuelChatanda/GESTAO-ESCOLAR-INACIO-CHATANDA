@@ -9,6 +9,7 @@ use App\Models\PautaFechamento;
 use App\Models\ResultadoAnual;
 use App\Models\Turma;
 use App\Services\CalculadoraNotas;
+use App\Services\CalculadoraResultadoAnual;
 use App\Models\Configuracao;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +43,8 @@ class NotaController extends Controller
         $notas = collect();
         $criterios = null;
         $pautaBloqueada = false;
+        $temExame = false;
+        $mediasFinais = collect();
 
         if ($request->filled('turma_id')) {
             $turmaSelecionada = (clone $turmasQuery)->whereKey($request->integer('turma_id'))->firstOrFail();
@@ -70,7 +73,7 @@ class NotaController extends Controller
                         ->where('turma_id', $turmaSelecionada->id)
                         ->where('ano_lectivo_id', $turmaSelecionada->ano_lectivo_id)
                         ->where('estado', 'ativa')
-                        ->orderBy('id')
+                        ->porNomeDoAluno()
                         ->get();
 
                     $notas = Nota::whereIn('matricula_id', $matriculas->pluck('id'))
@@ -78,6 +81,16 @@ class NotaController extends Controller
                         ->where('periodo', $periodo)   // ← string nativa
                         ->get()
                         ->keyBy('matricula_id');
+
+                    $ordemClasse = (int) ($turmaSelecionada->classe?->ordem ?? 0);
+                    $disciplina = $disciplinas->firstWhere('id', $disciplinaId);
+                    $temExame = ! $criterios['qualitativo']
+                        && $periodo === '3_trimestre'
+                        && CalculadoraResultadoAnual::temExame($ordemClasse, $disciplina->tem_exame);
+
+                    if ($periodo === '3_trimestre' && ! $criterios['qualitativo']) {
+                        $mediasFinais = $this->mediasFinais($matriculas, $disciplina);
+                    }
 
                     $pautaBloqueada = PautaFechamento::where('turma_id', $turmaSelecionada->id)
                         ->where('disciplina_id', $disciplinaId)
@@ -94,7 +107,9 @@ class NotaController extends Controller
             'matriculas',
             'notas',
             'criterios',
-            'pautaBloqueada'
+            'pautaBloqueada',
+            'temExame',
+            'mediasFinais'
         ));
     }
 
@@ -156,6 +171,10 @@ class NotaController extends Controller
             abort_unless($disciplina, 403);
         }
 
+        $aceitaExame = ! $criterios['qualitativo']
+            && $dados['periodo'] === '3_trimestre'
+            && CalculadoraResultadoAnual::temExame((int) ($turma->classe?->ordem ?? 0), $disciplina->tem_exame);
+
         $pautaBloqueada = PautaFechamento::where('turma_id', $turma->id)
             ->where('disciplina_id', $disciplina->id)
             ->where('periodo', $dados['periodo'])
@@ -176,7 +195,7 @@ class NotaController extends Controller
             'A lista contém matrículas que não pertencem a esta turma.'
         );
 
-        DB::transaction(function () use ($dados, $turma, $request, $calculadora, $matriculas, $criterios) {
+        DB::transaction(function () use ($dados, $turma, $request, $calculadora, $matriculas, $criterios, $aceitaExame) {
             foreach ($dados['notas'] as $matriculaId => $valores) {
                 $nota = Nota::firstOrNew([
                     'matricula_id' => $matriculas->get($matriculaId)->id,
@@ -230,7 +249,7 @@ class NotaController extends Controller
                     'mac' => $macFinal,
                     'prova_professor' => $criterios['qualitativo'] ? $nota->prova_professor : ($valores['prova_professor'] ?? null),
                     'prova_trimestral' => $criterios['qualitativo'] ? $nota->prova_trimestral : ($valores['prova_trimestral'] ?? null),
-                    'exame' => $criterios['qualitativo'] ? $nota->exame : ($valores['exame'] ?? null),
+                    'exame' => $aceitaExame && array_key_exists('exame', $valores) ? $valores['exame'] : $nota->exame,
                     'media_final' => $criterios['qualitativo'] ? $nota->media_final : $media,
                     'situacao' => $criterios['qualitativo']
                         ? $nota->situacao
@@ -250,14 +269,7 @@ class NotaController extends Controller
 
                 $nota->save();
                 if ($nota->wasChanged()) {
-                    ResultadoAnual::where('matricula_id', $nota->matricula_id)
-                        ->where('confirmado', true)
-                        ->update([
-                            'confirmado' => false,
-                            'decidido_por' => null,
-                            'decidido_em' => null,
-                            'updated_at' => now(),
-                        ]);
+                    ResultadoAnual::anularConfirmacao($nota->matricula_id);
                 }
             }
         });
@@ -350,7 +362,7 @@ class NotaController extends Controller
             ->where('turma_id', $turma->id)
             ->where('ano_lectivo_id', $turma->ano_lectivo_id)
             ->where('estado', 'ativa')
-            ->orderBy('id')
+            ->porNomeDoAluno()
             ->get();
 
         $periodos = [
@@ -391,6 +403,11 @@ class NotaController extends Controller
             'matriculas' => $matriculas,
             'notas' => $notas,
             'criterios' => $criterios,
+            'temExame' => ! $criterios['qualitativo']
+                && CalculadoraResultadoAnual::temExame((int) ($turma->classe?->ordem ?? 0), $disciplina->tem_exame),
+            'mediasFinais' => $dados['periodo'] === '3_trimestre' && ! $criterios['qualitativo']
+                ? $this->mediasFinais($matriculas, $disciplina)
+                : collect(),
             'periodos' => $periodos,
             'periodo' => $dados['periodo'],
             'periodoLabel' => $periodos[$dados['periodo']],
@@ -405,6 +422,16 @@ class NotaController extends Controller
         $response->headers->set('Expires', '0');
 
         return $response;
+    }
+
+    /**
+     * Média final (e se veio de recurso) na disciplina, indexada pelo id da matrícula.
+     */
+    private function mediasFinais($matriculas, Disciplina $disciplina)
+    {
+        return app(CalculadoraResultadoAnual::class)
+            ->paraMatriculas($matriculas, app(CalculadoraNotas::class))
+            ->map(fn (array $resultado) => $resultado['finais'][$disciplina->id] ?? null);
     }
 
     private function turmaAutorizada(Request $request, int $turmaId): Turma

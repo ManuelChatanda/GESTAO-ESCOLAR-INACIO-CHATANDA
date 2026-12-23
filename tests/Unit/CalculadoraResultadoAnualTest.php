@@ -67,10 +67,10 @@ class CalculadoraResultadoAnualTest extends TestCase
         $this->assertStringContainsString('Disciplina específica', $resultado['motivo']);
     }
 
-    public function test_calculates_classroom_grades_before_checking_national_exam_requirement(): void
+    public function test_uses_the_quarterly_average_when_the_discipline_has_no_national_exam(): void
     {
         $resultado = (new CalculadoraResultadoAnual)->calcular([
-            $this->disciplina('Língua Portuguesa', [10, 10, 10]),
+            [...$this->disciplina('História', [10, 10, 10]), 'tem_exame' => false],
         ], false, 9);
 
         $this->assertSame('transita', $resultado['resultado']);
