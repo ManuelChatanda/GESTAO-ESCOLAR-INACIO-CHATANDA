@@ -13,6 +13,8 @@ use App\Models\Presenca;
 use App\Models\ResultadoAnual;
 use App\Models\ValorTaxaPorClasse;
 use App\Services\CalculadoraNotas;
+use App\Services\CalculadoraResultadoAnual;
+use App\Services\DocumentoOficial;
 use App\Services\Modelos\CamposDocumento;
 use App\Services\Modelos\GeradorPdfModelo;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -108,7 +110,7 @@ class DocumentoEscolarController extends Controller
     // ============================================================
     // 📜 CERTIFICADO (PAGA POR EMISSÃO)
     // ============================================================
-    public function certificado(Matricula $matricula)
+    public function certificado(Matricula $matricula, CalculadoraNotas $calculadora)
     {
         $resultado = ResultadoAnual::where('matricula_id', $matricula->id)
             ->where('confirmado', true)
@@ -130,7 +132,7 @@ class DocumentoEscolarController extends Controller
             'certificado',
             'documentos-escolares.certificado',
             [
-                ...$this->contexto($matricula),
+                ...$this->dadosDeclaracaoNotas($matricula, $calculadora),
                 'resultado' => $resultado,
             ],
             'certificado-de-conclusao.pdf',
@@ -196,13 +198,42 @@ class DocumentoEscolarController extends Controller
             ->groupBy('periodo')
             ->map(fn ($notasDoPeriodo) => $notasDoPeriodo->keyBy('disciplina_id'));
 
+        $criterios = $this->criterios($matricula, $calculadora);
+        $resultado = ResultadoAnual::where('matricula_id', $matricula->id)->where('confirmado', true)->value('resultado');
+
         return [
             ...$contexto,
             'disciplinas' => $disciplinas,
             'notas' => $notas,
-            'criterios' => $this->criterios($matricula, $calculadora),
+            'criterios' => $criterios,
             'periodos' => self::PERIODOS,
+            'finais' => $this->classificacoesFinais($matricula, $disciplinas, $notas, $criterios['qualitativo'], $calculadora),
+            'resultadoFinal' => ['transita' => 'Transita', 'conclui' => 'Conclui', 'repete' => 'Não transita'][$resultado] ?? null,
         ];
+    }
+
+    /** As mesmas médias finais da pauta geral, para a declaração nunca dizer outra coisa. */
+    private function classificacoesFinais(Matricula $matricula, $disciplinas, $notas, bool $qualitativo, CalculadoraNotas $calculadora): array
+    {
+        $medias = $qualitativo ? [] : app(CalculadoraResultadoAnual::class)->paraMatricula($matricula, $calculadora)['finais'];
+
+        return $disciplinas->mapWithKeys(function ($disciplina) use ($notas, $qualitativo, $medias) {
+            if ($qualitativo) {
+                // Vale a classificação do 3.º trimestre, depois de os três estarem classificados.
+                $trimestres = collect(array_keys(self::PERIODOS))
+                    ->map(fn ($p) => $notas->get($p)?->get($disciplina->id)?->classificacao_qualitativa);
+                $nome = $trimestres->every(fn ($c) => filled($c)) ? CalculadoraNotas::nomeClassificacao($trimestres->last()) : null;
+
+                return [$disciplina->id => ['valor' => null, 'texto' => $nome, 'extenso' => null]];
+            }
+            $media = $medias[$disciplina->id]['media'] ?? null;
+
+            return [$disciplina->id => [
+                'valor' => $media,
+                'texto' => $media === null ? null : number_format($media, 0, ',', '.'),
+                'extenso' => DocumentoOficial::notaPorExtenso($media),
+            ]];
+        })->all();
     }
 
     private function dadosBoletim(Matricula $matricula, string $periodo, CalculadoraNotas $calculadora): array

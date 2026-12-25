@@ -69,9 +69,27 @@
                             @error('email')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-12">
-                            <label for="governo_provincial" class="form-label">Governo Provincial (cabeçalho das pautas)</label>
+                            <label for="governo_provincial" class="form-label">Governo Provincial (cabeçalho dos documentos)</label>
                             <input id="governo_provincial" type="text" name="governo_provincial" maxlength="255" class="form-control"
                                    value="{{ old('governo_provincial', $config->governo_provincial ?? 'Governo Provincial de Luanda') }}">
+                        </div>
+                        <div class="col-12">
+                            <label for="decreto_criacao" class="form-label">Decreto ou licença que criou a escola</label>
+                            <input id="decreto_criacao" type="text" name="decreto_criacao" value="{{ old('decreto_criacao', $config->decreto_criacao) }}"
+                                   class="form-control @error('decreto_criacao') is-invalid @enderror" maxlength="255" placeholder="Ex.: Decreto Executivo n.º 00/00, de 1 de Janeiro">
+                            @error('decreto_criacao')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-md-6">
+                            <label for="nome_director" class="form-label">Nome do(a) Director(a)</label>
+                            <input id="nome_director" type="text" name="nome_director" value="{{ old('nome_director', $config->nome_director) }}"
+                                   class="form-control @error('nome_director') is-invalid @enderror" maxlength="255" placeholder="Sai por baixo da assinatura">
+                            @error('nome_director')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-md-6">
+                            <label for="nome_subdirector" class="form-label">Nome do(a) Subdirector(a) Pedagógico(a)</label>
+                            <input id="nome_subdirector" type="text" name="nome_subdirector" value="{{ old('nome_subdirector', $config->nome_subdirector) }}"
+                                   class="form-control @error('nome_subdirector') is-invalid @enderror" maxlength="255" placeholder="Sai por baixo da assinatura">
+                            @error('nome_subdirector')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-12">
                             <label for="endereco" class="form-label">Endereço</label>

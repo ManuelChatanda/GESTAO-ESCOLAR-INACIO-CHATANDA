@@ -43,7 +43,7 @@ function interior(e) {
     if (e.tipo === 'texto') return esc(exemplo(e.texto));
     if (e.tipo === 'imagem') {
         const encaixe = { conter: 'contain', cobrir: 'cover', esticar: 'fill' }[e.modo] ?? 'contain';
-        const src = e.ficheiro ? urlImagem(e.ficheiro) : e.campo === 'logotipo' ? cfg.urls.logotipo : '';
+        const src = e.ficheiro ? urlImagem(e.ficheiro) : (cfg.urls[e.campo] ?? '');
         const redonda = e.circular ? 'border-radius:50%;' : '';
         return src
             ? `<img src="${esc(src)}" alt="" draggable="false" style="object-fit:${e.circular && encaixe === 'contain' ? 'contain' : encaixe};${redonda}">`
@@ -264,7 +264,7 @@ document.querySelector('.modelo-grelha').addEventListener('click', (ev) => {
     const lado = pequeno ? 22 : 35;
     if (b.dataset.campo) juntar(novoTexto(`\${${b.dataset.campo}}`));
     else if (b.dataset.imagem === 'fotografia') juntar({ tipo: 'imagem', campo: 'fotografia', ficheiro: null, modo: 'cobrir', circular: false, w: lado * 0.75, h: lado });
-    else if (b.dataset.imagem) juntar({ tipo: 'imagem', campo: 'logotipo', ficheiro: null, modo: 'conter', circular: false, w: lado * 0.7, h: lado * 0.7 });
+    else if (b.dataset.imagem) juntar({ tipo: 'imagem', campo: b.dataset.imagem, ficheiro: null, modo: 'conter', circular: false, w: lado * 0.7, h: lado * 0.7 });
     else if (b.dataset.tabela) juntar({ tipo: 'tabela', w: M.largura_mm * 0.8, h: M.altura_mm * 0.3, tamanho: 10, fonte: 'helvetica', cor: '#000000', negrito: false, italico: false, maiusculas: false, alinhar: 'left' });
     else if (b.dataset.juntar === 'texto') juntar(novoTexto('Escreva aqui'));
     else if (b.dataset.juntar === 'forma') juntar({ tipo: 'forma', w: lado, h: lado / 3, cor: '#ffffff', contorno: '', espessura: 0 });

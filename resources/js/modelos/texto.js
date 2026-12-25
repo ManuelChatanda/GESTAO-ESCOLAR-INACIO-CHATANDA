@@ -9,7 +9,7 @@ const SEM_FOTO = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://ww
 function mostrarImagens(raiz) {
     raiz.querySelectorAll('img').forEach((i) => {
         if (i.dataset.ficheiro) i.src = urlImagem(i.dataset.ficheiro);
-        else i.src = i.dataset.campo === 'logotipo' ? cfg.urls.logotipo : SEM_FOTO;
+        else i.src = cfg.urls[i.dataset.campo] ?? SEM_FOTO;
         i.alt = '';
         i.draggable = false;
     });
@@ -142,6 +142,7 @@ const accoes = {
     linha: (v) => { blocos().forEach((b) => { b.style.lineHeight = v; }); alterado(); },
     campo: (v) => comando('insertText', `\${${v}}`),
     logotipo: () => inserir('<img data-campo="logotipo" style="width: 28mm">'),
+    insignia: () => inserir('<img data-campo="insignia" style="width: 20mm">'),
     fotografia: () => inserir('<img data-campo="fotografia" style="width: 30mm; height: 40mm">'),
     imagem: () => tentar(async () => {
         const f = await escolherImagem();

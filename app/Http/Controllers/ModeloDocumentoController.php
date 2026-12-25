@@ -107,6 +107,7 @@ class ModeloDocumentoController extends Controller
                     'enviar' => route('modelos-documentos.imagens.store', $modelo),
                     'imagem' => route('modelos-documentos.imagens.show', [$modelo, 'FICHEIRO']),
                     'logotipo' => logo_escola(),
+                    'insignia' => asset('img/insignia.jpg'),
                 ],
                 'avisos' => DefinicaoModelo::marcasDesconhecidas($modelo),
             ],

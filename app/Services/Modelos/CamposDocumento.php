@@ -4,6 +4,7 @@ namespace App\Services\Modelos;
 
 use App\Models\AlunoDocumento;
 use App\Models\ResultadoAnual;
+use App\Services\DocumentoOficial;
 use App\Services\CalculadoraNotas;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Storage;
@@ -19,7 +20,7 @@ class CamposDocumento
         'nome_aluno' => ['Aluno', 'Nome do aluno', 'Maria Fernanda dos Santos'],
         'numero_matricula' => ['Aluno', 'N.º de matrícula', '2026-0001'],
         'data_nascimento' => ['Aluno', 'Data de nascimento', '10/05/2010'],
-        'data_nascimento_extenso' => ['Aluno', 'Data de nascimento por extenso', '10 de maio de 2010'],
+        'data_nascimento_extenso' => ['Aluno', 'Data de nascimento por extenso', '10 de Maio de 2010'],
         'sexo' => ['Aluno', 'Sexo', 'Feminino'],
         'o_a' => ['Aluno', 'Letra o/a (matriculad${o_a})', 'a'],
         'nome_pai' => ['Aluno', 'Nome do pai', 'António dos Santos'],
@@ -45,8 +46,11 @@ class CamposDocumento
         'telefone_escola' => ['Escola', 'Telefone', '+244 900 000 000'],
         'email_escola' => ['Escola', 'Email', 'secretaria@escola.ao'],
         'governo_provincial' => ['Escola', 'Governo Provincial', 'Governo Provincial de Luanda'],
+        'decreto_criacao' => ['Escola', 'Decreto ou licença de criação', 'Decreto Executivo n.º 00/00, de 1 de Janeiro'],
+        'nome_director' => ['Escola', 'Nome do(a) Director(a)', 'Manuel Domingos'],
+        'nome_subdirector' => ['Escola', 'Nome do(a) Subdirector(a) Pedagógico(a)', 'Ana Francisco'],
         'data_emissao' => ['Emissão', 'Data de emissão', '23/12/2026'],
-        'data_emissao_extenso' => ['Emissão', 'Data de emissão por extenso', '23 de dezembro de 2026'],
+        'data_emissao_extenso' => ['Emissão', 'Data de emissão por extenso', '23 de Dezembro de 2026'],
     ];
 
     private const BOLETIM = [
@@ -59,6 +63,7 @@ class CamposDocumento
 
     private const IMAGEM = [
         'logotipo' => ['Imagens', 'Logótipo da escola'],
+        'insignia' => ['Imagens', 'Insígnia da República'],
         'fotografia' => ['Imagens', 'Fotografia do aluno'],
     ];
 
@@ -68,6 +73,7 @@ class CamposDocumento
         'nota_1' => ['Linha de notas', 'Nota do 1.º trimestre', '14'],
         'nota_2' => ['Linha de notas', 'Nota do 2.º trimestre', '13'],
         'nota_3' => ['Linha de notas', 'Nota do 3.º trimestre', '15'],
+        'media_final' => ['Linha de notas', 'Média final', '14'],
     ];
 
     private const LINHA_BOLETIM = [
@@ -156,12 +162,12 @@ class CamposDocumento
         $linhas = [];
         foreach (['Língua Portuguesa' => 13, 'Matemática' => 14, 'Física' => 12, 'Química' => 11, 'Educação Física' => 16] as $nome => $nota) {
             $linhas[] = [
-                'disciplina' => $nome, 'nota_1' => $nota, 'nota_2' => $nota + 1, 'nota_3' => $nota,
+                'disciplina' => $nome, 'nota_1' => $nota, 'nota_2' => $nota + 1, 'nota_3' => $nota, 'media_final' => $nota,
                 'nota' => $nota, 'situacao' => 'Aprovado', 'apreciacao' => '—',
             ];
         }
 
-        return ['texto' => $valores, 'imagens' => ['logotipo' => self::logotipo($escola), 'fotografia' => null], 'linhas' => $linhas];
+        return ['texto' => $valores, 'imagens' => ['logotipo' => self::logotipo($escola), 'insignia' => DocumentoOficial::caminhoInsignia(), 'fotografia' => null], 'linhas' => $linhas];
     }
 
     /**
@@ -210,6 +216,9 @@ class CamposDocumento
             'telefone_escola' => $escola?->telefone,
             'email_escola' => $escola?->email,
             'governo_provincial' => $escola?->governo_provincial,
+            'decreto_criacao' => $escola?->decreto_criacao,
+            'nome_director' => $escola?->nome_director,
+            'nome_subdirector' => $escola?->nome_subdirector,
             'data_emissao' => self::agora()->format('d/m/Y'),
             'data_emissao_extenso' => self::extenso(self::agora()),
         ];
@@ -227,7 +236,7 @@ class CamposDocumento
 
         return [
             'texto' => array_map(fn ($v) => (string) $v, $valores),
-            'imagens' => ['logotipo' => self::logotipo($escola), 'fotografia' => self::fotografia($aluno->id)],
+            'imagens' => ['logotipo' => self::logotipo($escola), 'insignia' => DocumentoOficial::caminhoInsignia(), 'fotografia' => self::fotografia($aluno->id)],
             'linhas' => self::temTabela($tipo) ? self::linhasDeNotas($tipo, $contexto) : [],
         ];
     }
@@ -260,6 +269,8 @@ class CamposDocumento
                 $linha["nota_{$n}"] = $mostrar($contexto['notas']->get("{$n}_trimestre")?->get($disciplina->id));
             }
 
+            $linha['media_final'] = $contexto['finais'][$disciplina->id]['texto'] ?? '—';
+
             return $linha;
         })->values()->all();
     }
@@ -290,7 +301,9 @@ class CamposDocumento
 
     public static function extenso(CarbonInterface $data): string
     {
-        return $data->copy()->locale('pt')->translatedFormat('j \d\e F \d\e Y');
+        $data = $data->copy()->locale('pt');
+
+        return $data->day.' de '.Str::ucfirst($data->translatedFormat('F')).' de '.$data->year;
     }
 
     private static function formatar(array $campos): array

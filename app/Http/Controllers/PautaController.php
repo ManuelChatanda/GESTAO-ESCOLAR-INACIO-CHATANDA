@@ -127,11 +127,6 @@ class PautaController extends Controller
             ];
         });
 
-        $brasaoPath = resource_path('img/REPU.jpg');
-        $brasaoBase64 = file_exists($brasaoPath)
-            ? 'data:image/jpeg;base64,'.base64_encode(file_get_contents($brasaoPath))
-            : null;
-
         $pdf = Pdf::loadView('pautas.pdf', [
             'turma' => $turma,
             'disciplinas' => $disciplinas,
@@ -139,9 +134,11 @@ class PautaController extends Controller
             'periodos' => self::PERIODOS,
             'criterios' => $criterios,
             'ordemClasse' => $ordemClasse,
-            'escola' => Configuracao::first(),
-            'brasaoBase64' => $brasaoBase64,
-            'emitidoEm' => now(),
+            'escola' => $escola = Configuracao::first(),
+            'logoBase64' => \App\Services\DocumentoOficial::logotipo($escola),
+            'estatistica' => $this->estatistica($registos),
+            'brasaoBase64' => \App\Services\DocumentoOficial::insignia(),
+            'emitidoEm' => now('Africa/Luanda'),
         ])->setPaper('a3', 'landscape');
 
         $response = $pdf->stream('pauta-final-' . $turma->id . '.pdf');
@@ -149,6 +146,34 @@ class PautaController extends Controller
         $response->headers->set('Pragma', 'no-cache');
         $response->headers->set('Expires', '0');
         return $response;
+    }
+
+    /** Quadro do fim da pauta. As percentagens de aprovados e reprovados são sobre os já avaliados. */
+    private function estatistica($registos): array
+    {
+        $contar = fn (?array $resultados) => $registos->filter(
+            fn ($r) => $resultados === null || in_array($r['resultado_anual']['resultado'] ?? 'pendente', $resultados, true)
+        );
+        $grupos = [
+            'Matriculados' => $contar(null),
+            'Avaliados' => $contar(['transita', 'conclui', 'repete']),
+            'Aprovados' => $contar(['transita', 'conclui']),
+            'Reprovados' => $contar(['repete']),
+        ];
+        $matriculados = $grupos['Matriculados']->count();
+        $avaliados = $grupos['Avaliados']->count();
+        $grupos['Por decidir'] = $registos->diffKeys($grupos['Avaliados']);
+
+        return collect($grupos)->map(function ($alunos, $rotulo) use ($matriculados, $avaliados) {
+            $total = in_array($rotulo, ['Aprovados', 'Reprovados'], true) ? $avaliados : $matriculados;
+
+            return [
+                'M' => $alunos->filter(fn ($r) => $r['aluno']?->sexo === 'M')->count(),
+                'F' => $alunos->filter(fn ($r) => $r['aluno']?->sexo === 'F')->count(),
+                'MF' => $alunos->count(),
+                'percentagem' => $total ? $alunos->count() * 100 / $total : null,
+            ];
+        })->all();
     }
 
     public function resultadoAnual(

@@ -35,7 +35,9 @@ class ModelosIniciais
     public static function texto(string $tipo): array
     {
         [$titulo, $paragrafos] = self::CORPO[$tipo];
-        $html = '<p style="text-align: center"><img data-campo="logotipo" style="width: 25mm"></p>'
+        $html = '<p style="text-align: center"><img data-campo="insignia" style="width: 20mm"></p>'
+            .'<p style="text-align: center">REPÚBLICA DE ANGOLA</p><p style="text-align: center">MINISTÉRIO DA EDUCAÇÃO</p>'
+            .'<p style="text-align: center; text-transform: uppercase">${governo_provincial}</p>'
             .'<p style="text-align: center"><strong>${nome_escola}</strong></p><p>&nbsp;</p>'
             .'<h2 style="text-align: center; font-size: 16pt; text-transform: uppercase">'.e($titulo).'</h2><p>&nbsp;</p>';
         foreach ($paragrafos as $p) {

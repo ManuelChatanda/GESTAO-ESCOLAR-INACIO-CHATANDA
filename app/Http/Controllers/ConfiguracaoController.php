@@ -26,6 +26,9 @@ class ConfiguracaoController extends Controller
             'email'           => 'nullable|email|max:255',
             'endereco'        => 'nullable|string|max:255',
             'governo_provincial' => 'nullable|string|max:255',
+            'decreto_criacao' => 'nullable|string|max:255',
+            'nome_director'   => 'nullable|string|max:255',
+            'nome_subdirector' => 'nullable|string|max:255',
             'regra_recurso'   => 'nullable|boolean',
             'regra_transicao_condicional' => 'nullable|boolean',
             'regra_faltas'    => 'nullable|boolean',
@@ -39,6 +42,10 @@ class ConfiguracaoController extends Controller
         $config->email          = $request->email;
         $config->endereco       = $request->endereco;
         $config->data_expiracao = $request->data_expiracao;   // ✅ NOVO
+
+        $config->decreto_criacao  = $request->decreto_criacao;
+        $config->nome_director    = $request->nome_director;
+        $config->nome_subdirector = $request->nome_subdirector;
 
         if ($request->filled('governo_provincial')) {
             $config->governo_provincial = $request->governo_provincial;

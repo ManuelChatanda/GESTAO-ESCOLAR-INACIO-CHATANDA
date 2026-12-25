@@ -37,6 +37,8 @@ O ficheiro Word não fica guardado: só serve para criar o modelo.
 | `${tabela_notas}` | Escreve a tabela de notas completa |
 | `${disciplina}` numa linha de tabela | Repete a linha para cada disciplina |
 | `${logotipo}`, `${fotografia}` | Colocam a imagem |
+| `${media_final}` numa linha de tabela | Escreve a média final da disciplina, igual à da pauta geral |
+| `${insignia}` | Coloca a insígnia da República |
 | `matriculad${o_a}` | Escreve "matriculado" ou "matriculada" |
 
 Num texto, um dado que falte na ficha do aluno sai como `____________`, para preencher à mão.
@@ -48,6 +50,17 @@ Num texto, um dado que falte na ficha do aluno sai como `____________`, para pre
 O logótipo carregado em **Dados da escola** aparece em todos os modelos. Para usar outro só num documento, escolha-o no editor e carregue em **Usar outro logótipo só aqui** (ou **Trocar imagem**, nos modelos de texto).
 
 Prefira um PNG com fundo transparente e pelo menos 1000 pixéis de largura.
+
+## O desenho de origem
+
+Sem modelo em uso, as declarações e o certificado saem com os elementos do artigo 8.º do Decreto Presidencial n.º 227/25 que o sistema conhece: insígnia, Ministério da Educação, decreto de criação da escola, filiação, naturalidade, BI, notas e assinatura do Director.
+
+- Preencha o decreto de criação e os nomes do Director e do Subdirector em **Dados da escola**.
+- O que faltar na ficha do aluno sai com um traço, para preencher à mão.
+- O número do documento fica em branco, para a escola usar a numeração do seu livro de registo.
+- O sistema não tem a nacionalidade, o identificador único do aluno, a média geral nem o código QR da plataforma nacional. Confirme com a escola se são exigidos.
+
+A pauta geral não usa modelos: tem um desenho próprio em A3, com visto do Director, estatística por sexo e as cores do artigo 37.º do Decreto Executivo n.º 106/26. Compare-a com os modelos dos anexos IV a VII desse decreto antes do uso oficial.
 
 ## Gerir os modelos
 

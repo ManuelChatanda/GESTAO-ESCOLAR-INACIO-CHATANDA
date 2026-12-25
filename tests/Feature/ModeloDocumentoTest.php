@@ -340,6 +340,6 @@ class ModeloDocumentoTest extends TestCase
 
     public function test_dates_are_written_in_portuguese(): void
     {
-        $this->assertSame('5 de março de 2026', CamposDocumento::extenso(now()->setDate(2026, 3, 5)));
+        $this->assertSame('5 de Março de 2026', CamposDocumento::extenso(now()->setDate(2026, 3, 5)));
     }
 }
