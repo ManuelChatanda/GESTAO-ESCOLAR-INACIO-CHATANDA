@@ -20,6 +20,7 @@
             <select class="form-select form-select-sm" data-cmd="campo" aria-label="Inserir campo" style="width: 190px" id="mCampos"><option value="">+ Campo do aluno</option></select>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-cmd="logotipo">+ Logótipo</button>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-cmd="insignia">+ Insígnia</button>
+            @isset ($configuracao['campos']['imagens']['qr'])<button type="button" class="btn btn-sm btn-outline-secondary" data-cmd="qr">+ QR</button>@endisset
             <button type="button" class="btn btn-sm btn-outline-secondary" data-cmd="fotografia">+ Fotografia</button>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-cmd="imagem">+ Imagem</button>
             <button type="button" class="btn btn-sm btn-outline-secondary" data-cmd="tabela">+ Tabela</button>

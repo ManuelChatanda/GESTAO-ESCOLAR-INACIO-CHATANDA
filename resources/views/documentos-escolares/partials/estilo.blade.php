@@ -6,6 +6,8 @@
     .cabecalho td { vertical-align: top; text-align: center; padding: 0; }
     .cabecalho .lado { width: 27mm; padding-top: 6mm; }
     .cabecalho .logo { max-width: 25mm; max-height: 25mm; }
+    .qr { width: 27mm; height: 27mm; }
+    .codigo { font-size: 7.5pt; word-wrap: break-word; }
     .insignia { height: 23mm; margin-bottom: 1.5mm; }
     .instituicao { font-weight: bold; text-transform: uppercase; font-size: 11.5pt; line-height: 1.3; }
     .escola { font-size: 13pt; }
@@ -20,6 +22,14 @@
     .notas .centro { text-align: center; }
     .notas .final { font-weight: bold; }
     .notas .negativa { color: #c00000; font-weight: bold; }
+    /* Muitas disciplinas: aperta-se o texto para a assinatura ficar na mesma folha. */
+    .cheio p { line-height: 1.35; margin-bottom: 2.5mm; font-size: 11.5pt; }
+    .cheio h1 { margin: 4mm 0; }
+    .cheio .notas { margin-bottom: 3mm; }
+    .cheio .notas th, .cheio .notas td { padding-top: 0.5mm; padding-bottom: 0.5mm; }
+    .cheio .data { margin-top: 3mm; }
+    .cheio .assinatura { margin-top: 4mm; }
+    .cheio .assinatura .linha { margin-top: 11mm; }
     .fecho { page-break-inside: avoid; }
     .data { text-align: center; margin: 5mm 0 0; }
     .assinatura { text-align: center; margin-top: 7mm; }

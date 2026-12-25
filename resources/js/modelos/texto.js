@@ -143,6 +143,7 @@ const accoes = {
     campo: (v) => comando('insertText', `\${${v}}`),
     logotipo: () => inserir('<img data-campo="logotipo" style="width: 28mm">'),
     insignia: () => inserir('<img data-campo="insignia" style="width: 20mm">'),
+    qr: () => inserir('<img data-campo="qr" style="width: 27mm">'),
     fotografia: () => inserir('<img data-campo="fotografia" style="width: 30mm; height: 40mm">'),
     imagem: () => tentar(async () => {
         const f = await escolherImagem();

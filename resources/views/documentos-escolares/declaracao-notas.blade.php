@@ -5,14 +5,14 @@
     <title>Declaração com notas</title>
     @include('documentos-escolares.partials.estilo')
 </head>
-<body>
+<body class="{{ $disciplinas->count() > 8 ? 'cheio' : '' }}">
     @php
         $o = $aluno->sexo === 'F' ? 'a' : 'o';
         $negativa = fn ($valor) => ! $criterios['qualitativo'] && $valor !== null && (float) $valor < $criterios['aprovacao'];
     @endphp
     @include('documentos-escolares.partials.rodape')
     @include('documentos-escolares.partials.cabecalho')
-    <h1>Declaração n.º ______/{{ $emitidoEm->year }}</h1>
+    <h1>Declaração n.º {{ \App\Models\DocumentoEmitido::numeroImpresso($registo ?? null, $emitidoEm->year) }}</h1>
     <p>
         Para os devidos efeitos, declara-se que @include('documentos-escolares.partials.identificacao')
         {{ $matricula->estado === 'ativa' ? "está matriculad{$o}" : "esteve matriculad{$o}" }} nesta instituição com o n.º
@@ -54,6 +54,13 @@
             @empty
                 <tr><td colspan="7" class="centro">Não há disciplinas curriculares configuradas para esta matrícula.</td></tr>
             @endforelse
+            @if ($mediaGeral)
+                <tr>
+                    <td colspan="5" class="final">Média geral</td>
+                    <td class="centro final {{ $negativa($mediaGeral['valor']) ? 'negativa' : '' }}">{{ $mediaGeral['texto'] }}</td>
+                    <td class="final">{{ $mediaGeral['extenso'] }}</td>
+                </tr>
+            @endif
         </tbody>
     </table>
     @if ($resultadoFinal)

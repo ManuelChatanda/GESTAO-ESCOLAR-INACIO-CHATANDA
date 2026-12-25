@@ -15,7 +15,7 @@
     @php($o = $aluno->sexo === 'F' ? 'a' : 'o')
     @include('documentos-escolares.partials.rodape')
     @include('documentos-escolares.partials.cabecalho')
-    <h1>Declaração n.º ______/{{ $emitidoEm->year }}</h1>
+    <h1>Declaração n.º {{ \App\Models\DocumentoEmitido::numeroImpresso($registo ?? null, $emitidoEm->year) }}</h1>
     <p>
         Para os devidos efeitos, declara-se que @include('documentos-escolares.partials.identificacao')
         {{ $matricula->estado === 'ativa' ? "está matriculad{$o}" : "esteve matriculad{$o}" }} nesta instituição com o n.º

@@ -12,6 +12,12 @@
             </div>
             @if ($escola?->decreto_criacao)<div class="criacao">{{ $escola->decreto_criacao }}</div>@endif
         </td>
-        <td class="lado"></td>
+        <td class="lado">
+            @if (($comQr ?? false) && isset($registo, $qr))
+                <img class="qr" src="{{ $qr }}" alt="Código QR de verificação">
+                <div class="codigo">{{ $registo->codigoLegivel() }}</div>
+                @if ($registo->codigo_nacional && ! $registo->temLinkNacional())<div class="codigo">Plataforma Nacional: {{ $registo->codigo_nacional }}</div>@endif
+            @endif
+        </td>
     </tr>
 </table>

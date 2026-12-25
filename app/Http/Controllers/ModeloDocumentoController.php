@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Matricula;
 use App\Models\ModeloDocumento;
+use App\Services\CodigoQr;
 use App\Services\Modelos\CamposDocumento;
 use App\Services\Modelos\ConversorWord;
 use App\Services\Modelos\DefinicaoModelo;
@@ -108,6 +109,7 @@ class ModeloDocumentoController extends Controller
                     'imagem' => route('modelos-documentos.imagens.show', [$modelo, 'FICHEIRO']),
                     'logotipo' => logo_escola(),
                     'insignia' => asset('img/insignia.jpg'),
+                    'qr' => CodigoQr::imagem('Exemplo'),
                 ],
                 'avisos' => DefinicaoModelo::marcasDesconhecidas($modelo),
             ],
@@ -300,7 +302,7 @@ class ModeloDocumentoController extends Controller
     {
         return [
             'texto' => CamposDocumento::texto($tipo),
-            'imagens' => CamposDocumento::imagens(),
+            'imagens' => CamposDocumento::imagens($tipo),
             'linha' => CamposDocumento::linha($tipo),
         ];
     }

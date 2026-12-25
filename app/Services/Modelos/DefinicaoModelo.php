@@ -71,7 +71,7 @@ class DefinicaoModelo
             case 'imagem':
                 $campo = $e['campo'] ?? null;
                 $ficheiro = self::ficheiro($e['ficheiro'] ?? null, $modelo);
-                if (! array_key_exists((string) $campo, CamposDocumento::imagens())) {
+                if (! array_key_exists((string) $campo, CamposDocumento::imagens($modelo->tipo))) {
                     $campo = null;
                 }
 

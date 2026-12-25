@@ -39,6 +39,11 @@ O ficheiro Word não fica guardado: só serve para criar o modelo.
 | `${logotipo}`, `${fotografia}` | Colocam a imagem |
 | `${media_final}` numa linha de tabela | Escreve a média final da disciplina, igual à da pauta geral |
 | `${insignia}` | Coloca a insígnia da República |
+| `${nacionalidade}`, `${identificador_unico}` | Dados da ficha do aluno |
+| `${numero_documento}` | Número e ano, como `15/2026`; sem número, `______/2026` (declarações e certificado) |
+| `${media_geral}`, `${media_geral_extenso}` | Média geral, quando todas as disciplinas têm média final (declaração com notas e certificado) |
+| `${qr}`, `${codigo_verificacao}` | Código QR e código escrito que confirmam o documento (declarações e certificado) |
+| `${codigo_nacional}` | Código da Plataforma Nacional, se foi escrito na emissão |
 | `matriculad${o_a}` | Escreve "matriculado" ou "matriculada" |
 
 Num texto, um dado que falte na ficha do aluno sai como `____________`, para preencher à mão.
@@ -57,8 +62,8 @@ Sem modelo em uso, as declarações e o certificado saem com os elementos do art
 
 - Preencha o decreto de criação e os nomes do Director e do Subdirector em **Dados da escola**.
 - O que faltar na ficha do aluno sai com um traço, para preencher à mão.
-- O número do documento fica em branco, para a escola usar a numeração do seu livro de registo.
-- O sistema não tem a nacionalidade, o identificador único do aluno, a média geral nem o código QR da plataforma nacional. Confirme com a escola se são exigidos.
+- O número, a média geral e o QR estão explicados no [Guia do utilizador](guia-do-utilizador.md#51-declarações-e-certificado).
+- O decreto pede ainda o diploma que aprova o plano de estudos do curso e o nível do Quadro Nacional de Qualificações. O sistema não tem estes dois dados.
 
 A pauta geral não usa modelos: tem um desenho próprio em A3, com visto do Director, estatística por sexo e as cores do artigo 37.º do Decreto Executivo n.º 106/26. Compare-a com os modelos dos anexos IV a VII desse decreto antes do uso oficial.
 

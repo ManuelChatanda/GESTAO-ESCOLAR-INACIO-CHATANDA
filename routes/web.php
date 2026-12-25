@@ -24,6 +24,7 @@ use App\Http\Controllers\SalaController;
 use App\Http\Controllers\TurmaController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\ValorTaxaController;
+use App\Http\Controllers\VerificacaoDocumentoController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -33,6 +34,10 @@ Route::get('/', function () {
 
     return redirect()->route('login');
 });
+
+// Aberta a quem recebe um documento: é para aqui que o QR aponta.
+Route::get('verificar/{codigo?}', VerificacaoDocumentoController::class)
+    ->middleware('throttle:30,1')->name('documentos.verificar');
 
 Route::get('/dashboard', function (\App\Services\FinanceiroService $financeiro) {
     $totalAlunos = \App\Models\Aluno::count();

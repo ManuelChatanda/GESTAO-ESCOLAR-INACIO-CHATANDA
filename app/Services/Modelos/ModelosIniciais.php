@@ -11,13 +11,14 @@ use PhpOffice\PhpWord\PhpWord;
 class ModelosIniciais
 {
     private const CORPO = [
-        'declaracao_frequencia' => ['Declaração', [
-            'Para os devidos efeitos, declara-se que ${nome_aluno}, titular do BI n.º ${numero_bi}, natural de ${naturalidade}, está matriculad${o_a} nesta escola com o n.º ${numero_matricula}, na ${classe}, turma ${turma}, no ano lectivo ${ano_lectivo}.',
+        'declaracao_frequencia' => ['Declaração n.º ${numero_documento}', [
+            'Para os devidos efeitos, declara-se que ${nome_aluno}, de nacionalidade ${nacionalidade}, titular do BI n.º ${numero_bi}, natural de ${naturalidade}, está matriculad${o_a} nesta escola com o n.º ${numero_matricula}, na ${classe}, turma ${turma}, no ano lectivo ${ano_lectivo}.',
             'Por ser verdade e me ter sido solicitada, passa-se a presente declaração.',
         ]],
-        'declaracao_notas' => ['Declaração de notas', [
+        'declaracao_notas' => ['Declaração n.º ${numero_documento}', [
             'Para os devidos efeitos, declara-se que ${nome_aluno}, com o n.º de matrícula ${numero_matricula}, frequenta a ${classe}, turma ${turma}, no ano lectivo ${ano_lectivo}, com as seguintes classificações:',
             '${tabela_notas}',
+            'Média geral: ${media_geral} (${media_geral_extenso}).',
         ]],
         'boletim' => ['Boletim escolar — ${trimestre}', [
             'Aluno(a): ${nome_aluno}     N.º: ${numero_matricula}',
@@ -25,8 +26,8 @@ class ModelosIniciais
             '${tabela_notas}',
             'Presenças: ${presencas}     Faltas: ${faltas}     Justificadas: ${faltas_justificadas}     Atrasos: ${atrasos}',
         ]],
-        'certificado' => ['Certificado de conclusão', [
-            'Certifica-se que ${nome_aluno}, natural de ${naturalidade}, nascid${o_a} a ${data_nascimento_extenso}, concluiu a ${classe} no ano lectivo ${ano_lectivo}, conforme o resultado confirmado pela Direcção.',
+        'certificado' => ['Certificado n.º ${numero_documento}', [
+            'Certifica-se que ${nome_aluno}, de nacionalidade ${nacionalidade}, natural de ${naturalidade}, nascid${o_a} a ${data_nascimento_extenso}, concluiu a ${classe} no ano lectivo ${ano_lectivo}, com a média geral de ${media_geral} (${media_geral_extenso}), conforme o resultado confirmado pela Direcção.',
         ]],
         'cartao' => ['Cartão de estudante', ['${nome_aluno}', 'N.º ${numero_matricula} — ${classe}, turma ${turma}']],
         'outro' => ['Título do documento', ['Declara-se que ${nome_aluno}, da ${classe}, turma ${turma}, ...']],
@@ -44,7 +45,8 @@ class ModelosIniciais
             $html .= '<p style="text-align: justify; line-height: 1.8">'.str_replace('     ', ' &nbsp; &nbsp; ', e($p)).'</p>';
         }
         $html .= '<p>&nbsp;</p><p style="text-align: right">Luanda, ${data_emissao_extenso}</p><p>&nbsp;</p><p>&nbsp;</p>'
-            .'<p style="text-align: center">______________________________</p><p style="text-align: center">A Direcção</p>';
+            .'<p style="text-align: center">______________________________</p><p style="text-align: center">A Direcção</p>'
+            .($tipo === 'certificado' ? '<p style="text-align: center"><img data-campo="qr" style="width: 27mm"></p><p style="text-align: center; font-size: 8pt">${codigo_verificacao}</p>' : '');
 
         return [
             'html' => $html,

@@ -169,6 +169,23 @@ O admin pode criar os desenhos destes documentos, a partir de uma imagem ou do W
 
 O menu **Documentos escolares** permite à Administração, Direcção e Secretaria emitir declarações de notas com os registos dos três trimestres, declarações de frequência sem notas, boletins de um trimestre seleccionado com resumo da assiduidade anual e cartões de estudante. A declaração de notas não exige a selecção de trimestre; o boletim exige. O cartão utiliza a fotografia anexada à ficha quando estiver disponível. O certificado de conclusão só pode ser emitido após a Direcção confirmar o resultado anual como **Conclui**. Os PDFs são modelos de referência e devem ser revistos e assinados conforme as regras da escola antes de uso oficial.
 
+### 5.1 Declarações e certificado
+
+Ao emitir uma declaração ou um certificado, o sistema abre um formulário. Nenhum campo é obrigatório:
+
+| Campo | Se preencher | Se deixar em branco |
+|---|---|---|
+| Número do documento | Sai `15/2026`. O ano é acrescentado pelo sistema | Sai um traço, para escrever à mão |
+| Código ou link da Plataforma Nacional (certificado) | O código é impresso; se for um link `https://`, o QR leva a esse link | O QR leva à página de verificação da escola |
+
+- O formulário mostra o último número usado no ano. As duas declarações partilham a numeração; o certificado tem a sua. Um número já usado noutro documento é recusado; a segunda via pode repetir o seu.
+- O formulário avisa o que falta na ficha do aluno: filiação, nacionalidade, naturalidade, província, BI ou Identificador Único. O que faltar sai com um traço.
+- A **média geral** é a média simples das médias finais das disciplinas dessa classe, arredondada à unidade. Só é calculada quando todas têm média final; até lá, fica em branco no certificado e não aparece na declaração. Não se aplica às classes com avaliação qualitativa.
+
+**Verificação.** Cada declaração e certificado fica registado com um código. O QR do certificado abre uma página pública que mostra o nome do aluno, a classe, a turma, o ano, a média geral e o resultado, tal como estavam no dia da emissão. Não mostra o BI nem a filiação. Quem recebe o papel compara os dois.
+
+O QR só abre fora da escola se o sistema estiver publicado na Internet e o `APP_URL` do ficheiro `.env` tiver esse endereço. Este QR é da escola: não substitui o da Plataforma Nacional de Certificação, previsto no Decreto Presidencial n.º 227/25.
+
 Na ficha da turma, escolha **Lista de Alunos** para consultar ou exportar a relação. Estão disponíveis impressão pelo navegador e downloads em PDF, Excel (`.xlsx`), Word (`.docx`) e CSV. Os arquivos incluem identificação da turma e sala. Confira o ano letivo antes de partilhar; a lista contém dados pessoais.
 
 ## 6. Avaliação e pauta

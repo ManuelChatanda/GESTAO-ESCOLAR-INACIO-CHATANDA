@@ -3,7 +3,9 @@
 namespace App\Services\Modelos;
 
 use App\Models\AlunoDocumento;
+use App\Models\DocumentoEmitido;
 use App\Models\ResultadoAnual;
+use App\Services\CodigoQr;
 use App\Services\DocumentoOficial;
 use App\Services\CalculadoraNotas;
 use Carbon\CarbonInterface;
@@ -30,6 +32,8 @@ class CamposDocumento
         'data_validade_bi' => ['Aluno', 'Validade do BI', '15/03/2027'],
         'naturalidade' => ['Aluno', 'Naturalidade', 'Viana'],
         'provincia' => ['Aluno', 'Província', 'Luanda'],
+        'nacionalidade' => ['Aluno', 'Nacionalidade', 'Angolana'],
+        'identificador_unico' => ['Aluno', 'Identificador Único do Aluno', 'AO0000000001'],
         'morada' => ['Aluno', 'Morada', 'Rua Principal, n.º 10'],
         'classe' => ['Matrícula', 'Classe', '9.ª Classe'],
         'turma' => ['Matrícula', 'Turma', '9.ª A'],
@@ -53,6 +57,18 @@ class CamposDocumento
         'data_emissao_extenso' => ['Emissão', 'Data de emissão por extenso', '23 de Dezembro de 2026'],
     ];
 
+    /** Só nas declarações e no certificado, que ficam no registo de documentos emitidos. */
+    private const TITULO = [
+        'numero_documento' => ['Emissão', 'N.º do documento', '15/2026'],
+        'codigo_verificacao' => ['Emissão', 'Código de verificação', 'ABCD-EFGH-JKLM'],
+        'codigo_nacional' => ['Emissão', 'Código da Plataforma Nacional', 'AO-0000-0000'],
+    ];
+
+    private const MEDIA_GERAL = [
+        'media_geral' => ['Matrícula', 'Média geral', '14'],
+        'media_geral_extenso' => ['Matrícula', 'Média geral por extenso', 'Catorze valores'],
+    ];
+
     private const BOLETIM = [
         'trimestre' => ['Boletim', 'Trimestre', '1.º Trimestre'],
         'presencas' => ['Boletim', 'Presenças', '58'],
@@ -65,6 +81,7 @@ class CamposDocumento
         'logotipo' => ['Imagens', 'Logótipo da escola'],
         'insignia' => ['Imagens', 'Insígnia da República'],
         'fotografia' => ['Imagens', 'Fotografia do aluno'],
+        'qr' => ['Imagens', 'Código QR de verificação'],
     ];
 
     /** Numa tabela, a linha que tiver ${disciplina} repete-se por cada disciplina. */
@@ -94,17 +111,32 @@ class CamposDocumento
         'data' => 'data_emissao', 'data_extenso' => 'data_emissao_extenso', 'data_por_extenso' => 'data_emissao_extenso',
         'foto' => 'fotografia', 'logo' => 'logotipo', 'notas' => 'tabela_notas', 'tabela' => 'tabela_notas',
         'periodo' => 'trimestre', 'nivel' => 'nivel_ensino',
+        'identificador' => 'identificador_unico', 'n_documento' => 'numero_documento', 'codigo_qr' => 'qr', 'qrcode' => 'qr', 'qr_code' => 'qr',
     ];
 
     /** @return array<string, array{grupo: string, nome: string, exemplo: string}> */
     public static function texto(string $tipo): array
     {
-        return self::formatar(self::TEXTO + ($tipo === 'boletim' ? self::BOLETIM : []));
+        return self::formatar(self::TEXTO
+            + ($tipo === 'boletim' ? self::BOLETIM : [])
+            + (self::ficaRegistado($tipo) ? self::TITULO : [])
+            + (in_array($tipo, ['declaracao_notas', 'certificado'], true) ? self::MEDIA_GERAL : []));
     }
 
-    public static function imagens(): array
+    /** Sem tipo, todas as imagens que o sistema conhece. */
+    public static function imagens(?string $tipo = null): array
     {
-        return self::formatar(self::IMAGEM);
+        $imagens = self::IMAGEM;
+        if ($tipo !== null && ! self::ficaRegistado($tipo)) {
+            unset($imagens['qr']);
+        }
+
+        return self::formatar($imagens);
+    }
+
+    private static function ficaRegistado(string $tipo): bool
+    {
+        return array_key_exists($tipo, DocumentoEmitido::NOMES);
     }
 
     public static function linha(string $tipo): array
@@ -126,7 +158,7 @@ class CamposDocumento
     {
         return array_merge(
             array_keys(self::texto($tipo)),
-            array_keys(self::imagens()),
+            array_keys(self::imagens($tipo)),
             array_keys(self::linha($tipo)),
             self::temTabela($tipo) ? ['tabela_notas'] : []
         );
@@ -156,6 +188,9 @@ class CamposDocumento
         $valores = array_map(fn ($c) => $c['exemplo'], self::texto($tipo));
         $escola = \App\Models\Configuracao::first();
         $valores['nome_escola'] = $escola?->nome_escola ?: $valores['nome_escola'];
+        if (isset($valores['numero_documento'])) {
+            $valores['numero_documento'] = '15/'.self::agora()->year;
+        }
         $valores['data_emissao'] = self::agora()->format('d/m/Y');
         $valores['data_emissao_extenso'] = self::extenso(self::agora());
 
@@ -167,7 +202,7 @@ class CamposDocumento
             ];
         }
 
-        return ['texto' => $valores, 'imagens' => ['logotipo' => self::logotipo($escola), 'insignia' => DocumentoOficial::caminhoInsignia(), 'fotografia' => null], 'linhas' => $linhas];
+        return ['texto' => $valores, 'imagens' => ['logotipo' => self::logotipo($escola), 'insignia' => DocumentoOficial::caminhoInsignia(), 'fotografia' => null, 'qr' => CodigoQr::imagem('Exemplo')], 'linhas' => $linhas];
     }
 
     /**
@@ -200,6 +235,8 @@ class CamposDocumento
             'data_validade_bi' => $data($aluno->data_validade_bi),
             'naturalidade' => $aluno->naturalidade,
             'provincia' => $aluno->provincia,
+            'nacionalidade' => $aluno->nacionalidade,
+            'identificador_unico' => $aluno->identificador_unico,
             'morada' => $aluno->morada,
             'classe' => $turma?->classe?->nome,
             'turma' => $turma?->nome,
@@ -223,6 +260,17 @@ class CamposDocumento
             'data_emissao_extenso' => self::extenso(self::agora()),
         ];
 
+        if (self::ficaRegistado($tipo)) {
+            $registo = $contexto['registo'] ?? null;
+            $valores += [
+                'numero_documento' => DocumentoEmitido::numeroImpresso($registo, self::agora()->year),
+                'codigo_verificacao' => $registo?->codigoLegivel(),
+                'codigo_nacional' => $registo?->codigo_nacional,
+                'media_geral' => $contexto['mediaGeral']['texto'] ?? '',
+                'media_geral_extenso' => $contexto['mediaGeral']['extenso'] ?? '',
+            ];
+        }
+
         if ($tipo === 'boletim') {
             $presencas = $contexto['presencas'] ?? collect();
             $valores += [
@@ -236,7 +284,7 @@ class CamposDocumento
 
         return [
             'texto' => array_map(fn ($v) => (string) $v, $valores),
-            'imagens' => ['logotipo' => self::logotipo($escola), 'insignia' => DocumentoOficial::caminhoInsignia(), 'fotografia' => self::fotografia($aluno->id)],
+            'imagens' => ['logotipo' => self::logotipo($escola), 'insignia' => DocumentoOficial::caminhoInsignia(), 'fotografia' => self::fotografia($aluno->id), 'qr' => $contexto['qr'] ?? null],
             'linhas' => self::temTabela($tipo) ? self::linhasDeNotas($tipo, $contexto) : [],
         ];
     }

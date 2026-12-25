@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AlunoDocumento;
 use App\Models\Configuracao;
 use App\Models\Disciplina;
+use App\Models\DocumentoEmitido;
 use App\Models\Matricula;
 use App\Models\Mensalidade;
 use App\Models\ModeloDocumento;
@@ -14,11 +15,14 @@ use App\Models\ResultadoAnual;
 use App\Models\ValorTaxaPorClasse;
 use App\Services\CalculadoraNotas;
 use App\Services\CalculadoraResultadoAnual;
+use App\Services\CodigoQr;
 use App\Services\DocumentoOficial;
 use App\Services\Modelos\CamposDocumento;
 use App\Services\Modelos\GeradorPdfModelo;
+use App\Services\RegistoDocumentos;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -38,7 +42,7 @@ class DocumentoEscolarController extends Controller
      */
     private const JANELA_TOLERANCIA_MINUTOS = 5;
 
-    public function index(Request $request)
+    public function index(Request $request, RegistoDocumentos $registos)
     {
         $filtros = $request->validate([
             'pesquisa' => ['nullable', 'string', 'max:100'],
@@ -65,8 +69,22 @@ class DocumentoEscolarController extends Controller
             ->paginate(20)
             ->withQueryString();
 
+        $gratuitos = [];
+
         return view('documentos-escolares.index', [
             'matriculas' => $matriculas,
+            'gratuito' => function (Matricula $matricula, string $taxa) use (&$gratuitos) {
+                $classe = $matricula->turma?->classe_id;
+
+                return $classe && ($gratuitos["{$taxa}:{$classe}:{$matricula->ano_lectivo_id}"]
+                    ??= ValorTaxaPorClasse::valorPara($taxa, $classe, $matricula->ano_lectivo_id) <= 0);
+            },
+            'ultimos' => collect(DocumentoEmitido::NOMES)->map(fn ($nome, $tipo) => $registos->ultimoNumero($tipo)),
+            // A segunda via do certificado propõe o número da primeira.
+            'certificados' => DocumentoEmitido::where('tipo', 'certificado')->whereNotNull('numero')
+                ->where('ano', now('Africa/Luanda')->year)
+                ->whereIn('matricula_id', $matriculas->pluck('id'))->orderBy('id')->pluck('numero', 'matricula_id'),
+            'qrSoLocal' => DocumentoEmitido::enderecoLocal(),
             'outrosModelos' => ModeloDocumento::where('tipo', 'outro')->where('activo', true)->orderBy('nome')->get(['id', 'nome']),
         ]);
     }
@@ -74,8 +92,9 @@ class DocumentoEscolarController extends Controller
     // ============================================================
     // 📄 DECLARAÇÃO COM NOTAS (PAGA POR EMISSÃO)
     // ============================================================
-    public function declaracaoNotas(Matricula $matricula, CalculadoraNotas $calculadora)
+    public function declaracaoNotas(Request $request, Matricula $matricula, CalculadoraNotas $calculadora, RegistoDocumentos $registos)
     {
+        $registo = $registos->preparar($request, $matricula, 'declaracao_notas');
         $mensalidade = $this->validarPagamentoDocumento($matricula, 'declaracao_notas');
 
         return $this->pdf(
@@ -85,15 +104,17 @@ class DocumentoEscolarController extends Controller
             'declaracao-de-notas.pdf',
             'a4',
             'portrait',
-            $mensalidade   // ✅ marcado como emitido só depois do PDF gerado
+            $mensalidade,   // ✅ marcado como emitido só depois do PDF gerado
+            $registo
         );
     }
 
     // ============================================================
     // 📄 DECLARAÇÃO SEM NOTAS (PAGA POR EMISSÃO)
     // ============================================================
-    public function declaracaoFrequencia(Matricula $matricula)
+    public function declaracaoFrequencia(Request $request, Matricula $matricula, RegistoDocumentos $registos)
     {
+        $registo = $registos->preparar($request, $matricula, 'declaracao_frequencia');
         $mensalidade = $this->validarPagamentoDocumento($matricula, 'declaracao_simples');
 
         return $this->pdf(
@@ -103,14 +124,15 @@ class DocumentoEscolarController extends Controller
             'declaracao-simples.pdf',
             'a4',
             'portrait',
-            $mensalidade
+            $mensalidade,
+            $registo
         );
     }
 
     // ============================================================
     // 📜 CERTIFICADO (PAGA POR EMISSÃO)
     // ============================================================
-    public function certificado(Matricula $matricula, CalculadoraNotas $calculadora)
+    public function certificado(Request $request, Matricula $matricula, CalculadoraNotas $calculadora, RegistoDocumentos $registos)
     {
         $resultado = ResultadoAnual::where('matricula_id', $matricula->id)
             ->where('confirmado', true)
@@ -126,6 +148,7 @@ class DocumentoEscolarController extends Controller
                 ->with('erro', 'Não é possível emitir o certificado: a conclusão do curso ainda não foi confirmada pela Direcção.');
         }
 
+        $registo = $registos->preparar($request, $matricula, 'certificado');
         $mensalidade = $this->validarPagamentoDocumento($matricula, 'certificado');
 
         return $this->pdf(
@@ -138,7 +161,8 @@ class DocumentoEscolarController extends Controller
             'certificado-de-conclusao.pdf',
             'a4',
             'portrait',
-            $mensalidade
+            $mensalidade,
+            $registo
         );
     }
 
@@ -181,7 +205,7 @@ class DocumentoEscolarController extends Controller
         $calculadora = app(CalculadoraNotas::class);
 
         return CamposDocumento::daMatricula($tipo, match ($tipo) {
-            'declaracao_notas' => $this->dadosDeclaracaoNotas($matricula, $calculadora),
+            'declaracao_notas', 'certificado' => $this->dadosDeclaracaoNotas($matricula, $calculadora),
             'boletim' => $this->dadosBoletim($matricula, '1_trimestre', $calculadora),
             default => $this->contexto($matricula),
         });
@@ -201,13 +225,16 @@ class DocumentoEscolarController extends Controller
         $criterios = $this->criterios($matricula, $calculadora);
         $resultado = ResultadoAnual::where('matricula_id', $matricula->id)->where('confirmado', true)->value('resultado');
 
+        $finais = $this->classificacoesFinais($matricula, $disciplinas, $notas, $criterios['qualitativo'], $calculadora);
+
         return [
             ...$contexto,
             'disciplinas' => $disciplinas,
             'notas' => $notas,
             'criterios' => $criterios,
             'periodos' => self::PERIODOS,
-            'finais' => $this->classificacoesFinais($matricula, $disciplinas, $notas, $criterios['qualitativo'], $calculadora),
+            'finais' => $finais,
+            'mediaGeral' => $this->mediaGeral($finais),
             'resultadoFinal' => ['transita' => 'Transita', 'conclui' => 'Conclui', 'repete' => 'Não transita'][$resultado] ?? null,
         ];
     }
@@ -234,6 +261,18 @@ class DocumentoEscolarController extends Controller
                 'extenso' => DocumentoOficial::notaPorExtenso($media),
             ]];
         })->all();
+    }
+
+    /** Média simples das médias finais, arredondada à unidade. Só existe quando todas as disciplinas têm média final. */
+    private function mediaGeral(array $finais): ?array
+    {
+        $valores = array_column($finais, 'valor');
+        if ($valores === [] || in_array(null, $valores, true)) {
+            return null;
+        }
+        $media = round(array_sum($valores) / count($valores));
+
+        return ['valor' => $media, 'texto' => number_format($media, 0, ',', '.'), 'extenso' => DocumentoOficial::notaPorExtenso($media)];
     }
 
     private function dadosBoletim(Matricula $matricula, string $periodo, CalculadoraNotas $calculadora): array
@@ -480,8 +519,14 @@ class DocumentoEscolarController extends Controller
         string $ficheiro,
         string $papel = 'a4',
         string $orientacao = 'portrait',
-        ?Mensalidade $mensalidade = null
+        ?Mensalidade $mensalidade = null,
+        ?DocumentoEmitido $registo = null
     ) {
+        if ($registo) {
+            $dados['registo'] = $registo;
+            $dados['qr'] = CodigoQr::imagem($registo->conteudoQr());
+        }
+
         // 1) Gera o PDF em memória — se falhar aqui, lança excepção e o pagamento fica intacto
         //    Se a escola tiver um modelo seu em uso para este documento, é esse que sai.
         $modelo = ModeloDocumento::activoPara($tipo);
@@ -491,7 +536,12 @@ class DocumentoEscolarController extends Controller
         $pdf->output();
 
         // 2) Só marca como emitido depois de o PDF estar construído
-        $mensalidade?->update(['documento_emitido_em' => now()]);
+        DB::transaction(function () use ($mensalidade, $registo, $dados) {
+            $mensalidade?->update(['documento_emitido_em' => now()]);
+            if ($registo) {
+                app(RegistoDocumentos::class)->gravar($registo, $dados);
+            }
+        });
 
         // 3) Entrega o ficheiro ao utilizador
         return $pdf->download($ficheiro);
