@@ -7,7 +7,7 @@
         @page { margin: 15px 20px; }
         body { font-family: 'DejaVu Sans', Arial, sans-serif; color: #000; font-size: 9px; background-color: #ffffff !important; }
         .header { text-align: center; margin-bottom: 15px; }
-        .crest { display: block; width: 60px; height: auto; margin: 0 auto 5px; }
+        .crest { display: block; width: 62px; height: auto; margin: 0 auto 5px; }
         .institution h1 { margin: 0; font-size: 12px; font-weight: bold; text-transform: uppercase; }
         .title { text-align: center; margin: 15px 0 10px; }
         .title h2 { margin: 0; color: #d32f2f; font-size: 16px; text-transform: uppercase; font-weight: bold; }
@@ -47,6 +47,9 @@
 
         // Só a inicial: o nome completo não cabe nas colunas (ver legenda no rodapé).
         $inicial = fn ($classificacao) => $classificacao ? mb_strtoupper(mb_substr($classificacao, 0, 1)) : '—';
+
+        // 8.00 → 8 e 8.50 → 8,5, como se escreve numa pauta.
+        $semZeros = fn ($valor) => $valor === null ? '—' : rtrim(rtrim(number_format((float) $valor, 2, ',', ''), '0'), ',');
 
         // MFD/MFED só no 3º trimestre
         $mostrarMfd = $periodo === '3_trimestre';
@@ -158,9 +161,9 @@
                                 {{ $inicial($notaTrimestre->classificacao_qualitativa) }}
                             </td>
                         @else
-                            <td class="{{ $classeCorNota($notaTrimestre->mac) }}">{{ $notaTrimestre->mac ?? '—' }}</td>
-                            <td class="{{ $classeCorNota($notaTrimestre->prova_professor) }}">{{ $notaTrimestre->prova_professor ?? '—' }}</td>
-                            <td class="{{ $classeCorNota($notaTrimestre->prova_trimestral) }}">{{ $notaTrimestre->prova_trimestral ?? '—' }}</td>
+                            <td class="{{ $classeCorNota($notaTrimestre->mac) }}">{{ $semZeros($notaTrimestre->mac) }}</td>
+                            <td class="{{ $classeCorNota($notaTrimestre->prova_professor) }}">{{ $semZeros($notaTrimestre->prova_professor) }}</td>
+                            <td class="{{ $classeCorNota($notaTrimestre->prova_trimestral) }}">{{ $semZeros($notaTrimestre->prova_trimestral) }}</td>
                             <td class="{{ $classeCorNota($notaTrimestre->media_final) }}">
                                 {{ $notaTrimestre->media_final !== null ? number_format((float) $notaTrimestre->media_final, 0, ',', '.') : '—' }}
                             </td>
@@ -169,7 +172,7 @@
 
                     @if ($temExame)
                         @php($notaExame = $mostrarMfd ? $notaSelecionada?->exame : null)
-                        <td class="{{ $classeCorNota($notaExame) }}">{{ $notaExame ?? '—' }}</td>
+                        <td class="{{ $classeCorNota($notaExame) }}">{{ $semZeros($notaExame) }}</td>
                     @endif
                     <td class="{{ $mostrarMfd && !$criterios['qualitativo'] ? $classeCorNota($mfd) : '' }}">{{ $mfdLabel ?? '—' }}</td>
                     <td class="observation">{{ $notaSelecionada?->apreciacao_descritiva ?? '' }}</td>

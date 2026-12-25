@@ -80,6 +80,18 @@
                         <input type="text" name="provincia" value="{{ old('provincia') }}" class="form-control" placeholder="Ex: Luanda">
                     </div>
 
+                    {{-- Nacionalidade e identificador nacional --}}
+                    <div class="col-md-6">
+                        <label class="form-label" for="nacionalidade">Nacionalidade</label>
+                        <input type="text" name="nacionalidade" id="nacionalidade" value="{{ old('nacionalidade') }}" class="form-control" maxlength="60" list="nacionalidades" placeholder="Ex: Angolana">
+                        <datalist id="nacionalidades"><option value="Angolana"><option value="Brasileira"><option value="Cabo-verdiana"><option value="Congolesa"><option value="Moçambicana"><option value="Namibiana"><option value="Portuguesa"><option value="Santomense"><option value="Zambiana"></datalist>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="identificador_unico">Identificador Único do Aluno</label>
+                        <input type="text" name="identificador_unico" id="identificador_unico" value="{{ old('identificador_unico') }}" class="form-control" maxlength="40">
+                        <div class="form-text">Código dado pela plataforma do Ministério da Educação. Se ainda não o tiver, deixe em branco.</div>
+                    </div>
+
                     {{-- Datas do BI --}}
                     <div class="col-md-6">
                         <label class="form-label">Data de Emissão do BI</label>

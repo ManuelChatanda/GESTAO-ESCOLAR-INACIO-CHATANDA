@@ -104,51 +104,8 @@
                                     <td class="text-center documentos-actions" style="min-width: 220px;">
                                         <div class="d-flex flex-column gap-1 align-items-stretch">
 
-                                            {{-- 📄 Declaração COM Notas --}}
-                                            @if(isset($pendentes['declaracao_notas']))
-                                                <button class="btn btn-sm btn-warning w-100" disabled
-                                                    title="Pague {{ number_format($pendentes['declaracao_notas']->valor, 2, ',', '.') }} Kz no financeiro">
-                                                    ⏳ Decl. c/ Notas
-                                                </button>
-                                            @elseif(in_array('declaracao_notas', $disponiveis))
-                                                <a href="{{ route('documentos-escolares.declaracao-notas', $matricula) }}"
-                                                   class="btn btn-sm btn-success w-100 js-gera-pdf" target="_blank" title="Já pago — clica para emitir">
-                                                    ✅ Decl. c/ Notas
-                                                </a>
-                                            @elseif(in_array('declaracao_notas', $pagos))
-                                                <a href="{{ route('documentos-escolares.declaracao-notas', $matricula) }}"
-                                                   class="btn btn-sm btn-outline-primary w-100 js-gera-pdf" target="_blank" title="Segunda via — nova cobrança será gerada">
-                                                    💰 2.ª via Decl. c/ Notas
-                                                </a>
-                                            @else
-                                                <a href="{{ route('documentos-escolares.declaracao-notas', $matricula) }}"
-                                                   class="btn btn-sm btn-outline-primary w-100 js-gera-pdf" target="_blank">
-                                                    💰 Decl. c/ Notas
-                                                </a>
-                                            @endif
-
-                                            {{-- 📄 Declaração SEM Notas --}}
-                                            @if(isset($pendentes['declaracao_simples']))
-                                                <button class="btn btn-sm btn-warning w-100" disabled
-                                                    title="Pague {{ number_format($pendentes['declaracao_simples']->valor, 2, ',', '.') }} Kz no financeiro">
-                                                    ⏳ Decl. s/ Notas
-                                                </button>
-                                            @elseif(in_array('declaracao_simples', $disponiveis))
-                                                <a href="{{ route('documentos-escolares.declaracao-frequencia', $matricula) }}"
-                                                   class="btn btn-sm btn-success w-100 js-gera-pdf" target="_blank">
-                                                    ✅ Decl. s/ Notas
-                                                </a>
-                                            @elseif(in_array('declaracao_simples', $pagos))
-                                                <a href="{{ route('documentos-escolares.declaracao-frequencia', $matricula) }}"
-                                                   class="btn btn-sm btn-outline-primary w-100 js-gera-pdf" target="_blank">
-                                                    💰 2.ª via Decl. s/ Notas
-                                                </a>
-                                            @else
-                                                <a href="{{ route('documentos-escolares.declaracao-frequencia', $matricula) }}"
-                                                   class="btn btn-sm btn-outline-primary w-100 js-gera-pdf" target="_blank">
-                                                    💰 Decl. s/ Notas
-                                                </a>
-                                            @endif
+                                            @include('documentos-escolares.partials.emitir', ['tipo' => 'declaracao_notas', 'taxa' => 'declaracao_notas', 'rota' => 'documentos-escolares.declaracao-notas', 'rotulo' => 'Decl. c/ Notas'])
+                                            @include('documentos-escolares.partials.emitir', ['tipo' => 'declaracao_frequencia', 'taxa' => 'declaracao_simples', 'rota' => 'documentos-escolares.declaracao-frequencia', 'rotulo' => 'Decl. s/ Notas'])
 
                                             {{-- 📊 Boletim --}}
                                             @if(isset($pendentes['boletim']))
@@ -199,28 +156,15 @@
                                                 </a>
                                             @endif
 
-                                            {{-- 📜 Certificado --}}
-                                            @if(isset($pendentes['certificado']))
-                                                <button class="btn btn-sm btn-warning w-100" disabled
-                                                    title="Pague {{ number_format($pendentes['certificado']->valor, 2, ',', '.') }} Kz no financeiro">
-                                                    ⏳ Certificado
-                                                </button>
-                                            @elseif(in_array('certificado', $disponiveis))
-                                                <a href="{{ route('documentos-escolares.certificado', $matricula) }}"
-                                                   class="btn btn-sm btn-success w-100 js-gera-pdf" target="_blank">
-                                                    ✅ Certificado
+                                            @include('documentos-escolares.partials.emitir', ['tipo' => 'certificado', 'taxa' => 'certificado', 'rota' => 'documentos-escolares.certificado', 'rotulo' => 'Certificado'])
+
+                                            {{-- 📎 Outros documentos criados pela escola (gratuitos) --}}
+                                            @foreach ($outrosModelos as $outro)
+                                                <a href="{{ route('documentos-escolares.outro', [$matricula, $outro]) }}"
+                                                   class="btn btn-sm btn-outline-secondary w-100" target="_blank">
+                                                    📎 {{ $outro->nome }}
                                                 </a>
-                                            @elseif(in_array('certificado', $pagos))
-                                                <a href="{{ route('documentos-escolares.certificado', $matricula) }}"
-                                                   class="btn btn-sm btn-outline-primary w-100 js-gera-pdf" target="_blank">
-                                                    💰 2.ª via Certificado
-                                                </a>
-                                            @else
-                                                <a href="{{ route('documentos-escolares.certificado', $matricula) }}"
-                                                   class="btn btn-sm btn-outline-primary w-100 js-gera-pdf" target="_blank">
-                                                    💰 Certificado
-                                                </a>
-                                            @endif
+                                            @endforeach
 
                                         </div>
                                     </td>
@@ -270,13 +214,73 @@
         </div>
     @endforeach
 
+    {{-- NÚMERO DA DECLARAÇÃO OU CERTIFICADO --}}
+    <div class="modal fade" id="modalEmitir" tabindex="-1" aria-labelledby="modalEmitirTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form method="GET" target="_blank" class="modal-content js-form-gera-pdf">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalEmitirTitulo"></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-3" data-aluno></p>
+                    <label class="form-label" for="emitirNumero">Número do documento</label>
+                    <div class="input-group">
+                        <input type="text" inputmode="numeric" pattern="[0-9]{1,8}" name="numero" id="emitirNumero" class="form-control" autocomplete="off" title="Só algarismos">
+                        <span class="input-group-text">/{{ now('Africa/Luanda')->year }}</span>
+                    </div>
+                    <div class="form-text"><span data-ultimo></span> Se deixar vazio, sai um traço para escrever à mão.</div>
+                    <div data-nacional>
+                        <label class="form-label mt-3" for="emitirNacional">Código ou link da Plataforma Nacional</label>
+                        <input type="text" name="codigo_nacional" id="emitirNacional" class="form-control" maxlength="300" autocomplete="off">
+                        <div class="form-text">Opcional. Com um link (https://…), o QR do certificado leva à Plataforma Nacional; sem ele, leva à página de verificação da escola.</div>
+                        @if ($qrSoLocal)
+                            <div class="alert alert-warning small mt-2 mb-0">O sistema está num endereço local: o QR da escola só abre nesta rede. Para abrir em qualquer telemóvel, o sistema tem de estar publicado e com o <code>APP_URL</code> preenchido.</div>
+                        @endif
+                    </div>
+                    <div class="alert alert-info small mt-3 mb-0" data-falta>
+                        Falta na ficha: <strong></strong>. Sai em branco, para preencher à mão. <a href="#" target="_blank">Completar a ficha</a>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Emitir PDF</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     {{-- ✅ REFRESH AUTOMÁTICO após gerar PDF (substitui o F5 manual) --}}
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const RECARREGAR_APOS_MS = 800;
 
-            // Links que geram PDF directamente (declarações, cartão, certificado)
-            document.querySelectorAll('.js-gera-pdf').forEach(link => {
+            // Declarações e certificado: pede o número antes de emitir
+            const modal = document.getElementById('modalEmitir');
+            document.querySelectorAll('[data-emitir]').forEach(link => {
+                link.addEventListener('click', (ev) => {
+                    ev.preventDefault();
+                    const d = link.dataset;
+                    modal.querySelector('form').action = link.href;
+                    modal.querySelector('.modal-title').textContent = d.titulo;
+                    modal.querySelector('[data-aluno]').textContent = d.aluno;
+                    modal.querySelector('[name=numero]').value = d.numero;
+                    modal.querySelector('[data-ultimo]').textContent = d.ultimo ? `Último número usado este ano: ${d.ultimo}.` : 'Ainda não há números registados este ano.';
+                    const nacional = modal.querySelector('[data-nacional]');
+                    nacional.hidden = d.emitir !== 'certificado';
+                    nacional.querySelector('input').disabled = nacional.hidden;
+                    nacional.querySelector('input').value = '';
+                    const falta = modal.querySelector('[data-falta]');
+                    falta.hidden = !d.falta;
+                    falta.querySelector('strong').textContent = d.falta;
+                    falta.querySelector('a').href = d.ficha;
+                    bootstrap.Modal.getOrCreateInstance(modal).show();
+                });
+            });
+            modal.addEventListener('shown.bs.modal', () => modal.querySelector('[name=numero]').focus());
+
+            // Links que geram PDF directamente (cartão e documentos por pagar)
+            document.querySelectorAll('.js-gera-pdf:not([data-emitir])').forEach(link => {
                 link.addEventListener('click', () => {
                     setTimeout(() => window.location.reload(), RECARREGAR_APOS_MS);
                 });

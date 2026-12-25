@@ -69,9 +69,27 @@
                             @error('email')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-12">
-                            <label for="governo_provincial" class="form-label">Governo Provincial (cabeçalho das pautas)</label>
+                            <label for="governo_provincial" class="form-label">Governo Provincial (cabeçalho dos documentos)</label>
                             <input id="governo_provincial" type="text" name="governo_provincial" maxlength="255" class="form-control"
                                    value="{{ old('governo_provincial', $config->governo_provincial ?? 'Governo Provincial de Luanda') }}">
+                        </div>
+                        <div class="col-12">
+                            <label for="decreto_criacao" class="form-label">Decreto ou licença que criou a escola</label>
+                            <input id="decreto_criacao" type="text" name="decreto_criacao" value="{{ old('decreto_criacao', $config->decreto_criacao) }}"
+                                   class="form-control @error('decreto_criacao') is-invalid @enderror" maxlength="255" placeholder="Ex.: Decreto Executivo n.º 00/00, de 1 de Janeiro">
+                            @error('decreto_criacao')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-md-6">
+                            <label for="nome_director" class="form-label">Nome do(a) Director(a)</label>
+                            <input id="nome_director" type="text" name="nome_director" value="{{ old('nome_director', $config->nome_director) }}"
+                                   class="form-control @error('nome_director') is-invalid @enderror" maxlength="255" placeholder="Sai por baixo da assinatura">
+                            @error('nome_director')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="col-md-6">
+                            <label for="nome_subdirector" class="form-label">Nome do(a) Subdirector(a) Pedagógico(a)</label>
+                            <input id="nome_subdirector" type="text" name="nome_subdirector" value="{{ old('nome_subdirector', $config->nome_subdirector) }}"
+                                   class="form-control @error('nome_subdirector') is-invalid @enderror" maxlength="255" placeholder="Sai por baixo da assinatura">
+                            @error('nome_subdirector')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-12">
                             <label for="endereco" class="form-label">Endereço</label>
@@ -80,6 +98,50 @@
                                    autocomplete="street-address" placeholder="Rua, bairro, município e província">
                             @error('endereco')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="card school-settings-card mb-4" aria-labelledby="plans-heading">
+                <div class="card-header">
+                    <span class="school-settings-section-icon"><i class="bi bi-mortarboard"></i></span>
+                    <div>
+                        <h2 id="plans-heading">Planos de estudos e qualificações</h2>
+                        <p>Saem nas declarações e no certificado. O que ficar vazio não aparece.</p>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <p class="form-text mt-0">Um curso com um campo vazio usa o do seu nível de ensino. Se um valor não serve para todos os cursos, não o escreva no nível.</p>
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0" style="min-width: 640px">
+                            <thead>
+                                <tr>
+                                    <th style="width: 28%">Nível ou curso</th>
+                                    <th>Decreto que aprova o plano de estudos</th>
+                                    <th style="width: 24%">Nível do QNQ</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (['niveis' => 'Níveis de ensino', 'cursos' => 'Cursos'] as $grupo => $titulo)
+                                    @if ($planos[$grupo]->isNotEmpty())
+                                        <tr class="table-light"><th colspan="3" scope="colgroup">{{ $titulo }}</th></tr>
+                                    @endif
+                                    @foreach ($planos[$grupo] as $linha)
+                                        <tr>
+                                            <td>{{ $linha->nome }}</td>
+                                            @foreach (['decreto_plano_estudos' => ['Decreto do plano de estudos', 255, 'Ex.: Decreto Executivo n.º 00/00'], 'nivel_qnq' => ['Nível do QNQ', 60, 'Ex.: Nível 5']] as $campo => [$nome, $maximo, $exemplo])
+                                                <td>
+                                                    <input type="text" name="planos[{{ $grupo }}][{{ $linha->id }}][{{ $campo }}]" maxlength="{{ $maximo }}"
+                                                           value="{{ old("planos.{$grupo}.{$linha->id}.{$campo}", $linha->{$campo}) }}"
+                                                           class="form-control form-control-sm @error("planos.{$grupo}.{$linha->id}.{$campo}") is-invalid @enderror"
+                                                           placeholder="{{ $exemplo }}" aria-label="{{ $nome }} — {{ $linha->nome }}">
+                                                </td>
+                                            @endforeach
+                                        </tr>
+                                    @endforeach
+                                @endforeach
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </section>
@@ -99,7 +161,7 @@
                             <input type="file" name="logo" id="logoInput"
                                    class="form-control @error('logo') is-invalid @enderror"
                                    accept=".jpg,.jpeg,.png,image/jpeg,image/png">
-                            <div class="form-text">JPG ou PNG. Tamanho máximo: 2 MB.</div>
+                            <div class="form-text">PNG (com fundo transparente, de preferência) ou JPG, em alta resolução. Tamanho máximo: {{ str_replace('.', ',', round(\App\Services\Modelos\ImagemDocumento::limiteKb() / 1024, 1)) }} MB.</div>
                             @error('logo')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-md-5">

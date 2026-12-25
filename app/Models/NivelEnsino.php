@@ -11,7 +11,7 @@ class NivelEnsino extends Model
 
     protected $table = 'niveis_ensino';
 
-    protected $fillable = ['nome', 'ordem'];
+    protected $fillable = ['nome', 'ordem', 'decreto_plano_estudos', 'nivel_qnq'];
 
     public function classes()
     {

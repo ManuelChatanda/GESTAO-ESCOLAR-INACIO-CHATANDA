@@ -111,6 +111,7 @@ class PautaClassesExameTest extends TestCase
         $this->assertStringContainsString('<td class="final positive">7</td>', $html); // 0,6×6 + 0,4×8 = 6,8
         $this->assertStringContainsString('<td class="final negative">4</td>', $html); // negativa na escala 1–10
         $this->assertStringContainsString('N/TRANSITA', $html);
+        $this->assertSame(['M' => 1, 'F' => 0, 'MF' => 1, 'percentagem' => 100], $this->dadosDaPauta()['estatistica']['Reprovados']);
     }
 
     public function test_pauta_geral_qualitativa_mostra_a_classificacao_final(): void
@@ -135,7 +136,7 @@ class PautaClassesExameTest extends TestCase
         $html = view('pdfs.mini-pauta', $this->dadosDaMiniPauta($fisica))->render();
 
         $this->assertStringContainsString('>EXAME</th>', $html);
-        $this->assertStringContainsString('<td class="nota-positiva">10.00</td>', $html);
+        $this->assertStringContainsString('<td class="nota-positiva">10</td>', $html);
         $this->assertMatchesRegularExpression('/<td class="nota-positiva">10<\/td>\s*<td class="observation">/', $html);
     }
 
