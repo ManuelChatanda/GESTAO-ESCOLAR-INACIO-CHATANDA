@@ -66,6 +66,7 @@
     @if ($resultadoFinal)
         <p>Resultado final do ano lectivo: <strong>{{ $resultadoFinal }}</strong>.</p>
     @endif
+    @include('documentos-escolares.partials.plano')
     <p>
         Por ser verdade e me ter sido solicitada, mandei passar a presente declaração, que vai por mim assinada
         e autenticada com o carimbo em uso nesta instituição.

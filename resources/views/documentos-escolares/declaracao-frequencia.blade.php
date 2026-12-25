@@ -7,6 +7,7 @@
     <style>
         h1 { margin: 18mm 0 14mm; }
         p { line-height: 1.9; font-size: 13pt; margin-bottom: 6mm; }
+        .plano { font-size: 12pt; line-height: 1.5; }
         .data { margin-top: 14mm; }
         .assinatura { margin-top: 12mm; }
     </style>
@@ -23,6 +24,7 @@
         turma <strong>{{ $turma->nome }}</strong>@if ($turma->curso), curso de <strong>{{ $turma->curso->nome }}</strong>@endif{{ '' }}@if ($turma->turno), período: <strong>{{ $turma->turno }}</strong>@endif,
         no ano lectivo de <strong>{{ $anoLectivo->designacao ?? '—' }}</strong>.
     </p>
+    @include('documentos-escolares.partials.plano')
     <p>
         Por ser verdade e me ter sido solicitada, mandei passar a presente declaração, sem indicação de notas, que vai por mim
         assinada e autenticada com o carimbo em uso nesta instituição.

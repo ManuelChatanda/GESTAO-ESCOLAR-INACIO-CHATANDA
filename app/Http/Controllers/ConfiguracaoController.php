@@ -3,8 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Configuracao;
+use App\Models\Curso;
+use App\Models\NivelEnsino;
 use App\Services\Modelos\ImagemDocumento;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class ConfiguracaoController extends Controller
@@ -12,7 +15,14 @@ class ConfiguracaoController extends Controller
     public function edit()
     {
         $config = Configuracao::first() ?? new Configuracao();
-        return view('configuracoes.edit', compact('config'));
+
+        return view('configuracoes.edit', [
+            'config' => $config,
+            'planos' => [
+                'niveis' => NivelEnsino::orderBy('ordem')->orderBy('id')->get(),
+                'cursos' => Curso::orderBy('nome')->get(),
+            ],
+        ]);
     }
 
     public function update(Request $request, ImagemDocumento $imagens)
@@ -34,6 +44,13 @@ class ConfiguracaoController extends Controller
             'regra_faltas'    => 'nullable|boolean',
             'logo'            => 'nullable|image|mimes:jpeg,png,jpg|max:'.ImagemDocumento::limiteKb(),
             'data_expiracao'  => 'nullable|date',   // ✅ NOVO: aceita qualquer data
+            'planos.niveis' => 'nullable|array',
+            'planos.cursos' => 'nullable|array',
+            'planos.*.*.decreto_plano_estudos' => 'nullable|string|max:255',
+            'planos.*.*.nivel_qnq' => 'nullable|string|max:60',
+        ], [
+            'planos.*.*.decreto_plano_estudos.*' => 'O diploma do plano de estudos pode ter até 255 caracteres.',
+            'planos.*.*.nivel_qnq.*' => 'O nível do QNQ pode ter até 60 caracteres.',
         ]);
 
         $config->nome_escola    = $request->nome_escola;
@@ -61,7 +78,18 @@ class ConfiguracaoController extends Controller
             $config->logo = $novo;
         }
 
-        $config->save();
+        DB::transaction(function () use ($config, $request) {
+            $config->save();
+            foreach (['niveis' => NivelEnsino::class, 'cursos' => Curso::class] as $grupo => $classe) {
+                $linhas = $request->input("planos.{$grupo}") ?? [];
+                foreach ($classe::whereIn('id', array_keys($linhas))->get() as $registo) {
+                    $registo->update([
+                        'decreto_plano_estudos' => $linhas[$registo->id]['decreto_plano_estudos'] ?? null,
+                        'nivel_qnq' => $linhas[$registo->id]['nivel_qnq'] ?? null,
+                    ]);
+                }
+            }
+        });
 
         return back()->with('sucesso', 'Configurações atualizadas com sucesso!');
     }

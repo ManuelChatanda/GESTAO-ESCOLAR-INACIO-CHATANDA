@@ -39,6 +39,22 @@ class DocumentoOficial
         return preg_match('/\bprov[ií]ncia(?:l)?\s+d[aeo]s?\s+(.+)$/iu', trim($governo), $m) ? trim($m[1]) : 'Luanda';
     }
 
+    /**
+     * Diploma do plano de estudos e nível do QNQ, das Configurações da Escola. O curso prevalece sobre o nível de ensino.
+     *
+     * @return array{decreto: ?string, qnq: ?string}
+     */
+    public static function plano($turma): array
+    {
+        $curso = $turma?->curso;
+        $nivel = $turma?->classe?->nivelEnsino;
+
+        return [
+            'decreto' => $curso?->decreto_plano_estudos ?: ($nivel?->decreto_plano_estudos ?: null),
+            'qnq' => $curso?->nivel_qnq ?: ($nivel?->nivel_qnq ?: null),
+        ];
+    }
+
     public static function notaPorExtenso(null|int|float|string $nota): ?string
     {
         if ($nota === null || $nota === '') {

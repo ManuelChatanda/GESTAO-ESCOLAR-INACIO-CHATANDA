@@ -5,10 +5,12 @@ namespace Tests\Feature;
 use App\Models\Aluno;
 use App\Models\AnoLectivo;
 use App\Models\Classe;
+use App\Models\Curso;
 use App\Models\Disciplina;
 use App\Models\DocumentoEmitido;
 use App\Models\Matricula;
 use App\Models\ModeloDocumento;
+use App\Models\NivelEnsino;
 use App\Models\Nota;
 use App\Models\ResultadoAnual;
 use App\Models\Turma;
@@ -187,5 +189,42 @@ class RegistoDocumentosTest extends TestCase
             'definicao' => ['html' => '<p>${nome_aluno} ${numero_documento} ${qr}</p>', 'rodape' => '', 'margens' => ['cima' => 20, 'direita' => 20, 'baixo' => 20, 'esquerda' => 20], 'fonte' => 'helvetica', 'tamanho' => 12, 'fundo' => null]]);
         $this->emitir('declaracao-notas', ['numero' => '4'])->assertOk()->assertHeader('content-type', 'application/pdf');
         $this->assertSame(4, DocumentoEmitido::first()->numero);
+    }
+
+    public function test_plano_de_estudos_e_qnq_vem_das_configuracoes_e_so_aparecem_preenchidos(): void
+    {
+        $nivel = NivelEnsino::create(['nome' => 'I Ciclo', 'ordem' => 2]);
+        $curso = Curso::create(['nome' => 'Informática', 'codigo' => 'INF']);
+        $this->turma->classe->update(['nivel_ensino_id' => $nivel->id]);
+        $documentos = ['certificado', 'declaracao-notas', 'declaracao-frequencia'];
+
+        foreach ($documentos as $documento) {
+            $html = view("documentos-escolares.{$documento}", $this->dados())->render();
+            $this->assertStringNotContainsString('Plano de estudos', $html);
+            $this->assertStringNotContainsString('Quadro Nacional', $html);
+        }
+
+        $this->actingAs(User::factory()->create(['perfil' => 'admin']));
+        $this->put(route('configuracoes.update'), ['nome_escola' => 'Escola', 'planos' => [
+            'niveis' => [$nivel->id => ['decreto_plano_estudos' => 'Decreto 1/20', 'nivel_qnq' => 'Nível 2']],
+            'cursos' => [$curso->id => ['decreto_plano_estudos' => '', 'nivel_qnq' => 'Nível 5']],
+        ]])->assertSessionHasNoErrors();
+        $this->get(route('configuracoes.edit'))->assertOk()->assertSee('Decreto 1/20')->assertSee('Nível 5');
+
+        foreach ($documentos as $documento) {
+            $html = view("documentos-escolares.{$documento}", $this->dados())->render();
+            $this->assertStringContainsString('Plano de estudos aprovado por: Decreto 1/20. Quadro Nacional de Qualificações: Nível 2.', $html);
+        }
+
+        // O curso prevalece; o que ele não tem vem do nível de ensino.
+        $this->turma->update(['curso_id' => $curso->id]);
+        $this->assertSame(['decreto' => 'Decreto 1/20', 'qnq' => 'Nível 5'], $this->dados()['plano']);
+        $this->assertSame('Nível 5', CamposDocumento::daMatricula('certificado', $this->dados())['texto']['nivel_qnq']);
+
+        // Um pedido sem esta secção não apaga nada; um campo esvaziado apaga.
+        $this->put(route('configuracoes.update'), ['nome_escola' => 'Escola'])->assertSessionHasNoErrors();
+        $this->assertSame('Nível 2', $nivel->fresh()->nivel_qnq);
+        $this->put(route('configuracoes.update'), ['nome_escola' => 'Escola', 'planos' => ['niveis' => [$nivel->id => ['decreto_plano_estudos' => '', 'nivel_qnq' => '']]]]);
+        $this->assertNull($nivel->fresh()->nivel_qnq);
     }
 }

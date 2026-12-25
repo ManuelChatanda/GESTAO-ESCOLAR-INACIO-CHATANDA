@@ -102,6 +102,50 @@
                 </div>
             </section>
 
+            <section class="card school-settings-card mb-4" aria-labelledby="plans-heading">
+                <div class="card-header">
+                    <span class="school-settings-section-icon"><i class="bi bi-mortarboard"></i></span>
+                    <div>
+                        <h2 id="plans-heading">Planos de estudos e qualificações</h2>
+                        <p>Saem nas declarações e no certificado. O que ficar vazio não aparece.</p>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <p class="form-text mt-0">Um curso com um campo vazio usa o do seu nível de ensino. Se um valor não serve para todos os cursos, não o escreva no nível.</p>
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0" style="min-width: 640px">
+                            <thead>
+                                <tr>
+                                    <th style="width: 28%">Nível ou curso</th>
+                                    <th>Decreto que aprova o plano de estudos</th>
+                                    <th style="width: 24%">Nível do QNQ</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (['niveis' => 'Níveis de ensino', 'cursos' => 'Cursos'] as $grupo => $titulo)
+                                    @if ($planos[$grupo]->isNotEmpty())
+                                        <tr class="table-light"><th colspan="3" scope="colgroup">{{ $titulo }}</th></tr>
+                                    @endif
+                                    @foreach ($planos[$grupo] as $linha)
+                                        <tr>
+                                            <td>{{ $linha->nome }}</td>
+                                            @foreach (['decreto_plano_estudos' => ['Decreto do plano de estudos', 255, 'Ex.: Decreto Executivo n.º 00/00'], 'nivel_qnq' => ['Nível do QNQ', 60, 'Ex.: Nível 5']] as $campo => [$nome, $maximo, $exemplo])
+                                                <td>
+                                                    <input type="text" name="planos[{{ $grupo }}][{{ $linha->id }}][{{ $campo }}]" maxlength="{{ $maximo }}"
+                                                           value="{{ old("planos.{$grupo}.{$linha->id}.{$campo}", $linha->{$campo}) }}"
+                                                           class="form-control form-control-sm @error("planos.{$grupo}.{$linha->id}.{$campo}") is-invalid @enderror"
+                                                           placeholder="{{ $exemplo }}" aria-label="{{ $nome }} — {{ $linha->nome }}">
+                                                </td>
+                                            @endforeach
+                                        </tr>
+                                    @endforeach
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
             <section class="card school-settings-card mb-4" aria-labelledby="school-brand-heading">
                 <div class="card-header">
                     <span class="school-settings-section-icon"><i class="bi bi-image"></i></span>

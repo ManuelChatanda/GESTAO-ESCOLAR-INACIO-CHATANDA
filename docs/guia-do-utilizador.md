@@ -182,6 +182,8 @@ Ao emitir uma declaração ou um certificado, o sistema abre um formulário. Nen
 - O formulário avisa o que falta na ficha do aluno: filiação, nacionalidade, naturalidade, província, BI ou Identificador Único. O que faltar sai com um traço.
 - A **média geral** é a média simples das médias finais das disciplinas dessa classe, arredondada à unidade. Só é calculada quando todas têm média final; até lá, fica em branco no certificado e não aparece na declaração. Não se aplica às classes com avaliação qualitativa.
 
+**Plano de estudos e QNQ.** Em **Configurações da Escola → Planos de estudos e qualificações**, o admin escreve o decreto que aprova o plano de estudos e o nível do Quadro Nacional de Qualificações, por nível de ensino e por curso. Um curso com um campo vazio usa o do seu nível de ensino. Se nenhum dos dois estiver preenchido, a informação não aparece no documento.
+
 **Verificação.** Cada declaração e certificado fica registado com um código. O QR do certificado abre uma página pública que mostra o nome do aluno, a classe, a turma, o ano, a média geral e o resultado, tal como estavam no dia da emissão. Não mostra o BI nem a filiação. Quem recebe o papel compara os dois.
 
 O QR só abre fora da escola se o sistema estiver publicado na Internet e o `APP_URL` do ficheiro `.env` tiver esse endereço. Este QR é da escola: não substitui o da Plataforma Nacional de Certificação, previsto no Decreto Presidencial n.º 227/25.

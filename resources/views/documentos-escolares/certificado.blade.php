@@ -54,6 +54,7 @@
             @endunless
         </tbody>
     </table>
+    @include('documentos-escolares.partials.plano')
     <p>Para constar se passou o presente certificado, que vai assinado e autenticado com o carimbo em uso nesta instituição.</p>
     @include('documentos-escolares.partials.fecho')
 </body>

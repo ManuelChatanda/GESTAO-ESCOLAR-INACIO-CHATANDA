@@ -452,6 +452,7 @@ class DocumentoEscolarController extends Controller
             'anoLectivo' => $matricula->anoLectivo,
             'escola' => $escola,
             'logoBase64' => $logoBase64,
+            'plano' => DocumentoOficial::plano($matricula->turma),
             'emitidoEm' => now('Africa/Luanda')->locale('pt'),
         ];
     }

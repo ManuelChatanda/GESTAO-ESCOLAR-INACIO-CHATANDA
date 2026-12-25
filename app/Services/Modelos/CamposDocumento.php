@@ -53,6 +53,8 @@ class CamposDocumento
         'decreto_criacao' => ['Escola', 'Decreto ou licença de criação', 'Decreto Executivo n.º 00/00, de 1 de Janeiro'],
         'nome_director' => ['Escola', 'Nome do(a) Director(a)', 'Manuel Domingos'],
         'nome_subdirector' => ['Escola', 'Nome do(a) Subdirector(a) Pedagógico(a)', 'Ana Francisco'],
+        'plano_estudos' => ['Escola', 'Decreto do plano de estudos', 'Decreto Executivo n.º 00/00'],
+        'nivel_qnq' => ['Escola', 'Nível do QNQ', 'Nível 5'],
         'data_emissao' => ['Emissão', 'Data de emissão', '23/12/2026'],
         'data_emissao_extenso' => ['Emissão', 'Data de emissão por extenso', '23 de Dezembro de 2026'],
     ];
@@ -256,6 +258,8 @@ class CamposDocumento
             'decreto_criacao' => $escola?->decreto_criacao,
             'nome_director' => $escola?->nome_director,
             'nome_subdirector' => $escola?->nome_subdirector,
+            'plano_estudos' => DocumentoOficial::plano($turma)['decreto'],
+            'nivel_qnq' => DocumentoOficial::plano($turma)['qnq'],
             'data_emissao' => self::agora()->format('d/m/Y'),
             'data_emissao_extenso' => self::extenso(self::agora()),
         ];
