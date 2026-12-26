@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Configuracao;
 use App\Models\Aluno;
 use App\Models\AnoLectivo;
 use App\Models\Classe;
@@ -138,5 +139,35 @@ class DocumentoEscolarTest extends TestCase
         $this->actingAs($professor)
             ->get(route('documentos-escolares.index'))
             ->assertForbidden();
+    }
+
+    public function test_documentos_oficiais_trazem_os_dados_exigidos_por_lei(): void
+    {
+        Configuracao::query()->firstOrNew()->forceFill([
+            'nome_escola' => 'Escola Teste', 'governo_provincial' => 'Governo Provincial da Huíla',
+            'decreto_criacao' => 'Decreto n.º 1/20', 'nome_director' => 'Director Exemplo',
+        ])->save();
+        $this->matricula->aluno->update(['sexo' => 'F', 'nome_pai' => 'Pai Exemplo', 'nome_mae' => null, 'naturalidade' => 'Matala']);
+
+        $controlador = app(\App\Http\Controllers\DocumentoEscolarController::class);
+        $dados = (new \ReflectionMethod($controlador, 'dadosDeclaracaoNotas'))
+            ->invoke($controlador, $this->matricula->fresh(), app(\App\Services\CalculadoraNotas::class));
+
+        foreach (['declaracao-notas', 'declaracao-frequencia', 'certificado'] as $documento) {
+            $html = view("documentos-escolares.{$documento}", $dados)->render();
+            foreach (['República de Angola', 'Ministério da Educação', 'Decreto n.º 1/20', 'Director Exemplo', 'filha de Pai Exemplo', 'natural de Matala', 'Huíla, aos'] as $texto) {
+                $this->assertStringContainsString($texto, $html, $documento);
+            }
+            $this->assertStringContainsString('de ______________________,', $html, 'O que falta na ficha fica em branco.');
+        }
+    }
+
+    public function test_nota_por_extenso_e_local_de_emissao(): void
+    {
+        $this->assertSame('Dezasseis valores', \App\Services\DocumentoOficial::notaPorExtenso(16));
+        $this->assertSame('Um valor', \App\Services\DocumentoOficial::notaPorExtenso(1));
+        $this->assertNull(\App\Services\DocumentoOficial::notaPorExtenso(null));
+        $this->assertSame('Luanda', \App\Services\DocumentoOficial::local(null));
+        $this->assertSame('Lunda Norte', \App\Services\DocumentoOficial::local((object) ['governo_provincial' => 'Governo Provincial da Lunda Norte']));
     }
 }

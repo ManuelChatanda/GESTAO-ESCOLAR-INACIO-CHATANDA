@@ -391,11 +391,6 @@ class NotaController extends Controller
             ->wherePivot('disciplina_id', $disciplina->id)
             ->first();
 
-        $brasaoPath = resource_path('img/REPU.jpg');
-        $brasaoBase64 = file_exists($brasaoPath)
-            ? 'data:image/jpeg;base64,'.base64_encode(file_get_contents($brasaoPath))
-            : null;
-
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdfs.mini-pauta', [
             'turma' => $turma,
             'disciplina' => $disciplina,
@@ -412,8 +407,8 @@ class NotaController extends Controller
             'periodo' => $dados['periodo'],
             'periodoLabel' => $periodos[$dados['periodo']],
             'escola' => Configuracao::first(),
-            'brasaoBase64' => $brasaoBase64,
-            'emitidoEm' => now(),
+            'brasaoBase64' => \App\Services\DocumentoOficial::insignia(),
+            'emitidoEm' => now('Africa/Luanda'),
         ]);
 
         $response = $pdf->setPaper('a4', 'landscape')->stream('mini-pauta.pdf');

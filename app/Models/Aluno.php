@@ -12,6 +12,7 @@ class Aluno extends Model
 
     protected $fillable = [
         'numero_matricula',
+        'identificador_unico',
         'nome_completo',
         'data_nascimento',
         'sexo',
@@ -22,6 +23,7 @@ class Aluno extends Model
         'numero_bi',
         'naturalidade',         // NOVO
         'provincia',            // NOVO
+        'nacionalidade',
         'data_emissao_bi',      // NOVO
         'data_validade_bi',     // NOVO
         'morada',
@@ -71,6 +73,20 @@ class Aluno extends Model
     }
 
     // ─── Helpers ───
+    /** O que os documentos oficiais pedem e ainda não está na ficha. */
+    public function dadosEmFalta(): array
+    {
+        return array_values(array_filter([
+            'nome_pai' => 'nome do pai',
+            'nome_mae' => 'nome da mãe',
+            'nacionalidade' => 'nacionalidade',
+            'naturalidade' => 'naturalidade',
+            'provincia' => 'província',
+            'numero_bi' => 'n.º do BI',
+            'identificador_unico' => 'identificador único',
+        ], fn ($nome, $campo) => blank($this->{$campo}), ARRAY_FILTER_USE_BOTH));
+    }
+
     public function isNovo(): bool
     {
         return $this->tipo_aluno === 'novo';

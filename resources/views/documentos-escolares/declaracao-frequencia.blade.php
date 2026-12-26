@@ -2,33 +2,33 @@
 <html lang="pt-AO">
 <head>
     <meta charset="utf-8">
+    <title>Declaração de frequência</title>
+    @include('documentos-escolares.partials.estilo')
     <style>
-        @page { margin: 40px 48px; }
-        body { font-family: DejaVu Sans, sans-serif; color: #172033; font-size: 12px; }
-        .header { text-align: center; border-bottom: 1px solid #94a3b8; padding-bottom: 12px; margin-bottom: 32px; }
-        .logo { max-width: 100px; max-height: 60px; margin-bottom: 6px; }
-        .escola { font-size: 17px; font-weight: bold; text-transform: uppercase; }
-        .muted { color: #64748b; font-size: 9px; }
-        h1 { text-align: center; font-size: 18px; margin: 28px 0; text-transform: uppercase; }
-        p { line-height: 2; text-align: justify; }
-        .date { margin-top: 42px; text-align: right; }
-        .signature { width: 42%; border-top: 1px solid #475569; margin: 80px auto 0; padding-top: 7px; text-align: center; }
+        h1 { margin: 18mm 0 14mm; }
+        p { line-height: 1.9; font-size: 13pt; margin-bottom: 6mm; }
+        .plano { font-size: 12pt; line-height: 1.5; }
+        .data { margin-top: 14mm; }
+        .assinatura { margin-top: 12mm; }
     </style>
 </head>
 <body>
+    @php($o = $aluno->sexo === 'F' ? 'a' : 'o')
+    @include('documentos-escolares.partials.rodape')
     @include('documentos-escolares.partials.cabecalho')
-    <h1>Declaração de frequência</h1>
+    <h1>Declaração n.º {{ \App\Models\DocumentoEmitido::numeroImpresso($registo ?? null, $emitidoEm->year) }}</h1>
     <p>
-        Para os devidos efeitos, declara-se que <strong>{{ $aluno->nome_completo }}</strong>,
-        titular do número de matrícula <strong>{{ $aluno->numero_matricula }}</strong>,
-        {{ $matricula->estado === 'ativa' ? 'se encontra matriculado(a)' : 'esteve matriculado(a)' }}
-        nesta instituição, na turma <strong>{{ $turma->nome }}</strong>,
-        classe <strong>{{ $turma->classe->nome ?? '—' }}</strong>, durante o ano lectivo
-        <strong>{{ $anoLectivo->designacao ?? '—' }}</strong>.
+        Para os devidos efeitos, declara-se que @include('documentos-escolares.partials.identificacao')
+        {{ $matricula->estado === 'ativa' ? "está matriculad{$o}" : "esteve matriculad{$o}" }} nesta instituição com o n.º
+        <strong>{{ $aluno->numero_matricula }}</strong>, na <strong>{{ $turma->classe->nome ?? '—' }}</strong>,
+        turma <strong>{{ $turma->nome }}</strong>@if ($turma->curso), curso de <strong>{{ $turma->curso->nome }}</strong>@endif{{ '' }}@if ($turma->turno), período: <strong>{{ $turma->turno }}</strong>@endif,
+        no ano lectivo de <strong>{{ $anoLectivo->designacao ?? '—' }}</strong>.
     </p>
-    <p>Esta declaração é emitida a pedido do(a) interessado(a), sem indicação de notas ou classificações.</p>
-    <p class="muted">Documento gerado em {{ $emitidoEm->format('d/m/Y H:i') }}.</p>
-    <div class="date">{{ $emitidoEm->translatedFormat('d \d\e F \d\e Y') }}</div>
-    <div class="signature">A Direcção / Secretaria</div>
+    @include('documentos-escolares.partials.plano')
+    <p>
+        Por ser verdade e me ter sido solicitada, mandei passar a presente declaração, sem indicação de notas, que vai por mim
+        assinada e autenticada com o carimbo em uso nesta instituição.
+    </p>
+    @include('documentos-escolares.partials.fecho')
 </body>
 </html>

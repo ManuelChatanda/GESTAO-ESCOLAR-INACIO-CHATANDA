@@ -9,7 +9,7 @@ class Curso extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['nome', 'codigo', 'descricao', 'ativo'];
+    protected $fillable = ['nome', 'codigo', 'descricao', 'ativo', 'decreto_plano_estudos', 'nivel_qnq'];
 
     protected $casts = [
         'ativo' => 'boolean',

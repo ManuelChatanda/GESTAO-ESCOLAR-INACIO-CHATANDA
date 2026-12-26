@@ -31,7 +31,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        foreach ([Nota::class, Matricula::class, Mensalidade::class, Pagamento::class, Despesa::class, AberturaCaixa::class, FechoCaixa::class, TransferenciaMatricula::class, ResultadoAnual::class] as $model) {
+        foreach ([Nota::class, Matricula::class, Mensalidade::class, Pagamento::class, Despesa::class, AberturaCaixa::class, FechoCaixa::class, TransferenciaMatricula::class, ResultadoAnual::class, \App\Models\ModeloDocumento::class] as $model) {
             $model::observe(AuditoriaObserver::class);
         }
 

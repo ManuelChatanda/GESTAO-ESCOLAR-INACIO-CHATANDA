@@ -5,6 +5,7 @@ Aplicação web para escolas angolanas, do Ensino Primário ao II Ciclo. Cobre o
 Feita em Laravel 10, PHP 8.1+, MySQL 8, Bootstrap 5 e Vite. Os PDFs são gerados com DomPDF.
 
 - [Guia do utilizador](docs/guia-do-utilizador.md)
+- [Modelos de documentos](docs/modelos-de-documentos.md)
 - [Backups e recuperação](docs/backup-and-restore.md)
 - [Melhorias de Dezembro de 2026](docs/melhorias-dezembro-2026.md)
 
@@ -21,6 +22,7 @@ Feita em Laravel 10, PHP 8.1+, MySQL 8, Bootstrap 5 e Vite. Os PDFs são gerados
 | Criar turmas, atribuir professores e horários | ✔ | ✔ | | |
 | Fechar pautas, recurso e resultados anuais | ✔ | ✔ | | |
 | Auditoria | ✔ | ✔ | | |
+| Modelos de cartão, certificado e declarações | ✔ | | | |
 | Alunos, matrículas e transferências | ✔ | ✔ | ✔ | |
 | Financeiro, caixa e documentos escolares | ✔ | ✔ | ✔ | |
 | Consultar a pauta geral | ✔ | ✔ | ✔ | |
@@ -53,6 +55,8 @@ As regras com `*` são do Decreto Executivo n.º 106/26. Vêm desligadas e activ
 Cada documento com valor definido em **Valores das Taxas** exige pagamento antes da emissão. Sem valor definido, é gratuito.
 
 <img src="docs/diagramas/documentos-pagos.png" width="560" alt="Emissão de um documento pago: pedido, cobrança, pagamento e PDF">
+
+Cada documento usa o modelo que a escola tiver [em uso](docs/modelos-de-documentos.md) ou, se não houver nenhum, o desenho de origem do sistema.
 
 Uma segunda via gera nova cobrança. Repetir o pedido nos 5 minutos seguintes não.
 
@@ -142,6 +146,7 @@ Use `phpunit` directamente: `php artisan test` ignora estas variáveis quando j�
 | Pasta | Conteúdo |
 |---|---|
 | `app/Services` | Cálculo de notas, resultado anual, faltas, taxas e financeiro |
+| `app/Services/Modelos` | Modelos de documentos: campos, importação do Word e PDF |
 | `app/Http/Controllers` | Um controlador por módulo |
 | `resources/views` | Ecrãs e modelos dos PDFs |
 | `routes/web.php` | Rotas e perfis autorizados |

@@ -5,9 +5,14 @@
     <style>
         @page { margin: 25px 30px; }
         body { font-family: DejaVu Sans, sans-serif; color: #172033; font-size: 9px; }
-        .header { text-align: center; border-bottom: 1px solid #94a3b8; padding-bottom: 7px; margin-bottom: 12px; }
-        .logo { max-width: 75px; max-height: 42px; margin-bottom: 4px; }
-        .escola { font-size: 13px; font-weight: bold; text-transform: uppercase; }
+        .cabecalho { width: 100%; border-collapse: collapse; }
+        .cabecalho td { vertical-align: middle; text-align: center; }
+        .cabecalho .lado { width: 90px; }
+        .logo { max-width: 80px; max-height: 70px; }
+        .insignia { height: 62px; }
+        .instituicao { font-weight: bold; text-transform: uppercase; font-size: 10px; line-height: 1.35; }
+        .escola { font-size: 12px; }
+        .criacao { font-size: 8px; }
         .muted { color: #64748b; font-size: 8px; }
         h1 { text-align: center; font-size: 16px; margin: 12px 0; text-transform: uppercase; }
         .details, .grades, .attendance, .signatures { width: 100%; border-collapse: collapse; margin: 10px 0; }

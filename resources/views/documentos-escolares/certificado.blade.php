@@ -2,47 +2,60 @@
 <html lang="pt-AO">
 <head>
     <meta charset="utf-8">
+    <title>Certificado</title>
+    @include('documentos-escolares.partials.estilo')
     <style>
-        @page { margin: 45px; }
-        body { font-family: DejaVu Sans, sans-serif; color: #172033; font-size: 13px; }
-        .certificate { border: 5px double #334155; min-height: 680px; padding: 36px 48px; text-align: center; }
-        .logo { max-width: 100px; max-height: 60px; margin-bottom: 8px; }
-        .escola { font-size: 17px; font-weight: bold; text-transform: uppercase; }
-        .muted { color: #64748b; font-size: 10px; }
-        h1 { font-size: 25px; margin: 50px 0 38px; text-transform: uppercase; letter-spacing: 2px; }
-        p { line-height: 2; text-align: justify; }
-        .nome { font-size: 20px; font-weight: bold; text-align: center; margin: 28px 0; }
-        .date { margin-top: 42px; text-align: right; }
-        .signature { width: 40%; border-top: 1px solid #475569; margin: 70px auto 0; padding-top: 7px; }
+        @page { margin: 17mm 22mm 20mm; }
+        .moldura { position: fixed; top: -8mm; bottom: -11mm; left: -12mm; right: -12mm; border: 2.5pt double #1f3f77; }
+        .rodape { bottom: -7mm; border-top: 0; }
+        h1 { font-size: 22pt; letter-spacing: 2pt; text-decoration: none; margin: 5mm 0 1mm; }
+        .cheio h1 { margin: 3mm 0 0; }
+        .cheio .numero { margin-bottom: 3mm; }
+        .numero { text-align: center; margin-bottom: 5mm; }
     </style>
 </head>
-<body>
-    <div class="certificate">
-        @if ($logoBase64)
-            <img class="logo" src="{{ $logoBase64 }}" alt="Logótipo da escola">
-        @endif
-        <div class="escola">{{ $escola->nome_escola ?? 'Instituição de ensino' }}</div>
-        @if ($escola?->nif)<div class="muted">NIF: {{ $escola->nif }}</div>@endif
-        @if ($escola?->endereco)<div class="muted">{{ $escola->endereco }}</div>@endif
-        @if ($escola?->telefone || $escola?->email)
-            <div class="muted">
-                @if ($escola?->telefone)Telefone: {{ $escola->telefone }}@endif
-                @if ($escola?->telefone && $escola?->email) · @endif
-                @if ($escola?->email){{ $escola->email }}@endif
-            </div>
-        @endif
-        <h1>Certificado de conclusão</h1>
-        <p>Certifica-se que</p>
-        <div class="nome">{{ $aluno->nome_completo }}</div>
-        <p>
-            concluiu o ciclo de estudos correspondente à classe
-            <strong>{{ $turma->classe->nome ?? '—' }}</strong>, no ano lectivo
-            <strong>{{ $anoLectivo->designacao ?? '—' }}</strong>, conforme resultado anual confirmado
-            pela Direcção.
-        </p>
-        <p class="muted">N.º de matrícula: {{ $aluno->numero_matricula }} · Emitido em {{ $emitidoEm->format('d/m/Y') }}</p>
-        <div class="date">{{ $emitidoEm->translatedFormat('d \d\e F \d\e Y') }}</div>
-        <div class="signature">A Direcção</div>
-    </div>
+<body class="{{ $disciplinas->count() > 8 ? 'cheio' : '' }}">
+    @php($o = $aluno->sexo === 'F' ? 'a' : 'o')
+    <div class="moldura"></div>
+    @include('documentos-escolares.partials.rodape')
+    @include('documentos-escolares.partials.cabecalho', ['comQr' => true])
+    <h1>Certificado</h1>
+    <div class="numero">N.º {{ \App\Models\DocumentoEmitido::numeroImpresso($registo ?? null, $emitidoEm->year) }}</div>
+    <p>
+        Certifica-se que @include('documentos-escolares.partials.identificacao')
+        com o n.º de matrícula {{ $aluno->numero_matricula }}, concluiu nesta instituição a
+        <strong>{{ $turma->classe->nome ?? '—' }}</strong>@if ($turma->classe?->nivelEnsino) do <strong>{{ $turma->classe->nivelEnsino->nome }}</strong>@endif{{ '' }}@if ($turma->curso), no curso de <strong>{{ $turma->curso->nome }}</strong>@endif,
+        no ano lectivo de <strong>{{ $anoLectivo->designacao ?? '—' }}</strong>, com as seguintes classificações finais:
+    </p>
+    <table class="notas {{ $disciplinas->count() > 8 ? 'compacta' : '' }}">
+        <thead>
+            <tr>
+                <th style="width: 8%">N.º</th>
+                <th>Disciplina</th>
+                <th style="width: 18%">Classificação</th>
+                @unless ($criterios['qualitativo'])<th style="width: 26%">Por extenso</th>@endunless
+            </tr>
+        </thead>
+        <tbody>
+            @foreach ($disciplinas as $disciplina)
+                <tr>
+                    <td class="centro">{{ $loop->iteration }}</td>
+                    <td>{{ $disciplina->nome }}</td>
+                    <td class="centro final">{{ $finais[$disciplina->id]['texto'] ?? '—' }}</td>
+                    @unless ($criterios['qualitativo'])<td>{{ $finais[$disciplina->id]['extenso'] ?? '—' }}</td>@endunless
+                </tr>
+            @endforeach
+            @unless ($criterios['qualitativo'])
+                <tr>
+                    <td colspan="2" class="final">Média geral</td>
+                    <td class="centro final">{{ $mediaGeral['texto'] ?? '' }}</td>
+                    <td class="final">{{ $mediaGeral['extenso'] ?? '' }}</td>
+                </tr>
+            @endunless
+        </tbody>
+    </table>
+    @include('documentos-escolares.partials.plano')
+    <p>Para constar se passou o presente certificado, que vai assinado e autenticado com o carimbo em uso nesta instituição.</p>
+    @include('documentos-escolares.partials.fecho')
 </body>
 </html>

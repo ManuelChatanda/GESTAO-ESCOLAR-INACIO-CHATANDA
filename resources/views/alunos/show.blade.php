@@ -57,6 +57,17 @@
                     <p class="text-muted small mb-0">Nº do BI</p>
                     <p class="fw-medium mb-0">{{ $aluno->numero_bi }}</p>
                 </div>
+                @foreach ([
+                    'Identificador Único do Aluno' => $aluno->identificador_unico,
+                    'Nacionalidade' => $aluno->nacionalidade,
+                    'Naturalidade' => implode(', ', array_filter([$aluno->naturalidade, $aluno->provincia])),
+                    'Filiação' => implode(' e ', array_filter([$aluno->nome_pai, $aluno->nome_mae])),
+                ] as $nome => $valor)
+                    <div class="col-md-6">
+                        <p class="text-muted small mb-0">{{ $nome }}</p>
+                        <p class="fw-medium mb-0">{{ $valor ?: '—' }}</p>
+                    </div>
+                @endforeach
                 <div class="col-md-6">
                     <p class="text-muted small mb-0">Morada</p>
                     <p class="fw-medium mb-0">{{ $aluno->morada ?? '—' }}</p>
